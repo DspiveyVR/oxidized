@@ -72,8 +72,6 @@ pub trait DebuggerState: Display {
 
     // If a step method on a state returns a result, the state machine will call this method on the next
     // state on the stack so it can assign its result properties and/or call other functions like gc_fn.
-    // NOTE: Results passed in here seem to consistently have unit return types so i'm not sure if the return types could
-    // be incorrect coming from some typing rules or if they aren't passed through states properly. May be a non issue.
     fn handle_result(self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError>;
 
     fn get_state_capture(&self) -> StateCapture;
@@ -145,41 +143,41 @@ impl Debugger {
         }
     }
 
-    pub fn evaluate(&mut self) -> GenericFnResult {
-        if DEBUG_OUTPUT {
-            cprintln!("<cyan>Eval Begin</cyan>");
-        }
-        while !self.states.is_empty() {
-            match self.step_over() {
-                Ok((Some(final_result), Some(prev_result))) => {
-                    if DEBUG_OUTPUT {
-                        cprintln!("<cyan>Eval End</cyan>");
-                    }
-                    match final_result {
-                        FnEnvelope::TCResult(final_result) => {
-                            println!("[[final_result]]:\n{}\n[[prev_result]]:", final_result?.0);
-                        }
-                        FnEnvelope::OCResult(ocfn_return) => todo!(),
-                    }
-                    return Ok(prev_result);
-                }
-                Ok((Some(final_result), None)) => {
-                    if DEBUG_OUTPUT {
-                        cprintln!("<cyan>Eval End</cyan>");
-                    }
-                    return Ok(final_result);
-                }
-                Err(err) => {
-                    if DEBUG_OUTPUT {
-                        cprintln!("<cyan>Eval End</cyan>");
-                    }
-                    return Err(err);
-                }
-                _ => continue,
-            }
-        }
-        panic!("failed to evaluate");
-    }
+    // pub fn evaluate(&mut self) -> GenericFnResult {
+    //     if DEBUG_OUTPUT {
+    //         cprintln!("<cyan>Eval Begin</cyan>");
+    //     }
+    //     while !self.states.is_empty() {
+    //         match self.step_over() {
+    //             Ok((Some(final_result), Some(prev_result))) => {
+    //                 if DEBUG_OUTPUT {
+    //                     cprintln!("<cyan>Eval End</cyan>");
+    //                 }
+    //                 match final_result {
+    //                     FnEnvelope::TCResult(final_result) => {
+    //                         println!("[[final_result]]:\n{}\n[[prev_result]]:", final_result?.0);
+    //                     }
+    //                     FnEnvelope::OCResult(ocfn_return) => todo!(),
+    //                 }
+    //                 return Ok(prev_result);
+    //             }
+    //             Ok((Some(final_result), None)) => {
+    //                 if DEBUG_OUTPUT {
+    //                     cprintln!("<cyan>Eval End</cyan>");
+    //                 }
+    //                 return Ok(final_result);
+    //             }
+    //             Err(err) => {
+    //                 if DEBUG_OUTPUT {
+    //                     cprintln!("<cyan>Eval End</cyan>");
+    //                 }
+    //                 return Err(err);
+    //             }
+    //             _ => continue,
+    //         }
+    //     }
+    //     panic!("failed to evaluate");
+    // }
 
     pub fn deep_evaluate(&mut self) -> Vec<(GenericFnResult, String)> {
         if DEBUG_OUTPUT {
@@ -209,17 +207,32 @@ impl Debugger {
                     if let Some(state) = self.states.last() {
                         let env_state = state.get_state_capture();
                         match env_state {
-                            StateCapture::TCEnvStateCapture(env_state) => {
+                            StateCapture::TCEnvStateCapture(state_capture) => {
                                 results.push((
                                     Ok(FnEnvelope::TCResult(Ok((
-                                        env_state.stack_typing,
+                                        state_capture.stack_typing,
                                         get_unit(),
                                     )))),
                                     state.get_method_name(),
                                 ));
                             }
-                            StateCapture::OSafePlaceStateCapture(osafe_place_state_capture) => {
-                                todo!()
+                            StateCapture::OSafePlaceStateCapture(state_capture) => {
+                                results.push((
+                                    Ok(FnEnvelope::TCResult(Ok((
+                                        state_capture.stack_typing,
+                                        get_unit(),
+                                    )))),
+                                    state.get_method_name(),
+                                ));
+                            }
+                            StateCapture::ODerefStateCapture(state_capture) => {
+                                results.push((
+                                    Ok(FnEnvelope::TCResult(Ok((
+                                        state_capture.stack_typing,
+                                        get_unit(),
+                                    )))),
+                                    state.get_method_name(),
+                                ));
                             }
                         }
                     }
@@ -265,7 +278,14 @@ impl Debugger {
                     state_capture.stack_typing,
                     state_capture.continuation_typing,
                 ),
-                StateCapture::OSafePlaceStateCapture(osafe_place_state_capture) => todo!(),
+                StateCapture::OSafePlaceStateCapture(state_capture) => (
+                    state_capture.stack_typing,
+                    state_capture.continuation_typing,
+                ),
+                StateCapture::ODerefStateCapture(state_capture) => (
+                    state_capture.stack_typing,
+                    state_capture.continuation_typing,
+                ),
             }
         } else {
             (ConcreteTyping::new(), ConcreteTyping::new())

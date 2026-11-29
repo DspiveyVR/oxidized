@@ -37,9 +37,10 @@ pub struct ODerefState {
 
 impl DebuggerState for ODerefState {
     fn step_into(mut self: Box<Self>) -> StepResult {
+        let step_into_str = format!("<red>[[step_into]]\n{}</red>", self);
         if let Some(_) = self.step1_fn {
             if DEBUG_OUTPUT {
-                cprintln!("<red>[[step_into]]\n{}</red>", self);
+                cprintln!("{}", step_into_str);
                 cprintln!("<yellow>[called]: step1_fn()</yellow>");
             }
 
@@ -47,12 +48,24 @@ impl DebuggerState for ODerefState {
             s1_return.yielded_state = Some(self);
             Ok(s1_return)
         } else if let Some(_) = self.recursive_check_fn {
+            let state_capture = self.get_state_capture();
+            let (ownership_qualifier, place);
+            match state_capture {
+                StateCapture::ODerefStateCapture(state_capture) => {
+                    ownership_qualifier = state_capture.ownership_qualifier;
+                    place = state_capture.place;
+                }
+                StateCapture::OSafePlaceStateCapture(_) | StateCapture::TCEnvStateCapture(_) => {
+                    panic!("Unexpected match");
+                }
+            }
+
             let r_loans = self.r_loans.as_mut().unwrap();
-            let new_loans = self.new_loans.as_ref().unwrap();
+            let new_loans = self.new_loans.as_mut().unwrap();
             let new_excl_list = self.new_excl_list.as_ref().unwrap();
             if let Some(loan) = r_loans.next() {
                 if DEBUG_OUTPUT {
-                    cprintln!("<red>[[step_into]]\n{}</red>", self);
+                    cprintln!("{}", step_into_str);
                     cprintln!("<yellow>[called]: recursive_check_fn()</yellow>");
                 }
 
@@ -62,11 +75,16 @@ impl DebuggerState for ODerefState {
                 Ok(check_return)
             } else {
                 if DEBUG_OUTPUT {
-                    cprintln!("<red>[[step_into]]\n{}</red>", self);
+                    cprintln!("{}", step_into_str);
                     cprintln!("<yellow>[done checking loans in r]</yellow>");
                 }
 
                 self.recursive_check_fn = None;
+                new_loans.push(Loan {
+                    ownership_qualifier,
+                    place,
+                    is_reborrow: true,
+                });
                 let return_val =
                     EvalReturn::new_ocfn_result(new_loans.clone(), new_excl_list.clone());
                 let check_return = StepEnvelope {
@@ -81,6 +99,8 @@ impl DebuggerState for ODerefState {
     }
 
     fn step_over(mut self: Box<Self>) -> StepResult {
+        // TODO: need the new_loans.push final loan logic here
+
         let unwrap_fn_envelope =
             |env: FnEnvelope| -> Result<(VecSet<Loan>, VecSet<Place>), OxidizedError> {
                 match env {
@@ -171,8 +191,41 @@ impl DebuggerState for ODerefState {
         debugger._evaluate()
     }
 
-    fn handle_result(self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
-        todo!()
+    fn handle_result(mut self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
+        match result {
+            FnEnvelope::OCResult(fn_return) => {
+                let fn_return = fn_return?;
+                if DEBUG_OUTPUT {
+                    cprintln!(
+                        "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
+                        fn_return.loans.clone(),
+                        fn_return.reborrow_exclusion_list.clone(),
+                        self
+                    );
+                }
+
+                if let None = self.r_loans {
+                    // Result of 1st step
+
+                    self.r_loans = Some(fn_return.loans.into_iter());
+                    self.new_excl_list = Some(fn_return.reborrow_exclusion_list);
+                    Ok(EvalReturn::DebuggerState(self))
+                } else {
+                    // Result of one recursive check call
+
+                    self.new_loans = Some(fn_return.loans.clone());
+                    if let Some(_) = self.step2_fn {
+                        Ok(EvalReturn::DebuggerState(self))
+                    } else {
+                        Ok(EvalReturn::new_ocfn_result(
+                            fn_return.loans,
+                            fn_return.reborrow_exclusion_list,
+                        ))
+                    }
+                }
+            }
+            FnEnvelope::TCResult(_) => panic!("Unexpected match"),
+        }
     }
 
     fn get_state_capture(&self) -> StateCapture {

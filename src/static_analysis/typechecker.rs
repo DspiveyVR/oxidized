@@ -27,6 +27,7 @@ use crate::ast::OwnershipQualifier;
 use crate::debugging::debugger::EvalReturn;
 use crate::debugging::debugger::StepEnvelope;
 use crate::debugging::debugger::StepResult;
+use crate::debugging::oc_state::ODerefState;
 use crate::debugging::oc_state::OSafePlaceState;
 use crate::debugging::oc_state::OSafePlaceStateCapture;
 use crate::debugging::tc_state::*;
@@ -603,6 +604,7 @@ impl ConcreteTyping {
         place: Place,
     ) -> Result<(VecSet<Loan>, VecSet<Place>), OxidizedError> {
         if let TypeVariant::Reference(ref_type) = ref_type.variant {
+            // ODerefState::new_obj(step1_fn, recursive_check_fn, step2_fn, state_capture, method_name)
             // TODO: Step 1
             if ownership_qualifier > ref_type.ownership_qualifier {
                 return Err(OxidizedError::ViolatedOwnershipOrdering(ref_type));

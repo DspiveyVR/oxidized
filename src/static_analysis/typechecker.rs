@@ -18,6 +18,9 @@ FIXME:
 After working on the OC part of the debugger I want to work on refactoring my types to eliminate illegal states that necessitate the
 "Unexpected match" panics. Similarly for the panic on the ocsafeplace but if that's the only one then it might not be worth the refactor.
 
+TODO:
+Some of the TC rules/TCState methods probably need handling for the OC state stuff. Right now I think those match arms use the todo macro. 
+
 */
 
 use super::data_structures::*;
@@ -28,6 +31,7 @@ use crate::debugging::debugger::EvalReturn;
 use crate::debugging::debugger::StepEnvelope;
 use crate::debugging::debugger::StepResult;
 use crate::debugging::oc_state::ODerefState;
+use crate::debugging::oc_state::ODerefStateCapture;
 use crate::debugging::oc_state::OSafePlaceState;
 use crate::debugging::oc_state::OSafePlaceStateCapture;
 use crate::debugging::tc_state::*;
@@ -69,13 +73,10 @@ impl Expression {
                     move || {
                         let stack_typing = st_clone;
 
-                        Ok(StepEnvelope {
-                            yielded_state: None,
-                            return_val: EvalReturn::new_tcfn_result(
-                                stack_typing,
-                                Self::t_constant(&c)?,
-                            ),
-                        })
+                        Ok(StepEnvelope::new_tcfn_result(
+                            stack_typing,
+                            Self::t_constant(&c)?,
+                        ))
                     },
                     TCEnvStateCapture {
                         stack_typing,
@@ -180,10 +181,7 @@ impl Expression {
                 dead_type.is_dead = Ternary::Yes;
                 stack_typing = stack_typing.set_type(typ, dead_type);
 
-                Ok(StepEnvelope {
-                    yielded_state: None,
-                    return_val: EvalReturn::new_tcfn_result(stack_typing, return_type),
-                })
+                Ok(StepEnvelope::new_tcfn_result(stack_typing, return_type))
             },
             TCEnvStateCapture {
                 stack_typing,
@@ -208,10 +206,7 @@ impl Expression {
                 let mut return_type = typ.clone();
                 return_type.variable = None;
 
-                Ok(StepEnvelope {
-                    yielded_state: None,
-                    return_val: EvalReturn::new_tcfn_result(stack_typing, return_type),
-                })
+                Ok(StepEnvelope::new_tcfn_result(stack_typing, return_type))
             },
             TCEnvStateCapture {
                 stack_typing,
@@ -270,10 +265,7 @@ impl Expression {
                     region = region.set_loans(loans);
 
                     let test = stack_typing.set_region(ref_annotation.0.to_string(), region);
-                    Ok(StepEnvelope {
-                        yielded_state: None,
-                        return_val: EvalReturn::new_tcfn_result(test, ref_type),
-                    })
+                    Ok(StepEnvelope::new_tcfn_result(test, ref_type))
                 } else {
                     panic!("Unexpected error");
                 }
@@ -339,10 +331,7 @@ impl Expression {
                     }
                 }
 
-                Ok(StepEnvelope {
-                    yielded_state: None,
-                    return_val: EvalReturn::new_tcfn_result(new_stack_typing, return_type),
-                })
+                Ok(StepEnvelope::new_tcfn_result(new_stack_typing, return_type))
             },
             TCEnvStateCapture {
                 stack_typing: stack_typing.clone(),
@@ -412,13 +401,10 @@ impl Expression {
                     let mut bound_type = return_type.clone();
                     bound_type.variable = place_type.clone().variable;
 
-                    Ok(StepEnvelope {
-                        yielded_state: None,
-                        return_val: EvalReturn::new_tcfn_result(
-                            gamma1_prime.set_type(place_type.clone(), bound_type),
-                            get_unit(),
-                        ),
-                    })
+                    Ok(StepEnvelope::new_tcfn_result(
+                        gamma1_prime.set_type(place_type.clone(), bound_type),
+                        get_unit(),
+                    ))
                 },
                 TCEnvStateCapture {
                     stack_typing: stack_typing.clone(),
@@ -507,10 +493,7 @@ impl Expression {
                         RegionRewriteMode::Plus,
                     )?;
 
-                    Ok(StepEnvelope {
-                        yielded_state: None,
-                        return_val: EvalReturn::new_tcfn_result(gamma1_modified, bound_type),
-                    })
+                    Ok(StepEnvelope::new_tcfn_result(gamma1_modified, bound_type))
                 },
                 |gamma1_modified: ConcreteTyping| {
                     e2.typecheck(gamma1_modified.gc_loans(ct_clone2.clone()), ct_clone2)
@@ -519,13 +502,10 @@ impl Expression {
                     let mut dead_bound_type = bound_type.clone();
                     dead_bound_type.is_dead = Ternary::Yes;
 
-                    Ok(StepEnvelope {
-                        yielded_state: None,
-                        return_val: EvalReturn::new_tcfn_result(
-                            gamma2.set_type(bound_type, dead_bound_type),
-                            return_type2,
-                        ),
-                    })
+                    Ok(StepEnvelope::new_tcfn_result(
+                        gamma2.set_type(bound_type, dead_bound_type),
+                        return_type2,
+                    ))
                 },
                 TCEnvStateCapture {
                     stack_typing: stack_typing.clone(),
@@ -563,6 +543,8 @@ impl ConcreteTyping {
         ownership_qualifier: OwnershipQualifier,
         reborrow_exclusion_list: &VecSet<Place>,
     ) -> Result<VecSet<Loan>, OxidizedError> {
+        // TODO: I think this needs a state for itself
+
         let tc = self.compute_type(place_expression.clone(), ownership_qualifier)?;
         let mut next_excl = reborrow_exclusion_list.clone();
         let mut final_loans = VecSet::new_empty();
@@ -602,85 +584,99 @@ impl ConcreteTyping {
         reborrow_exclusion_list: &VecSet<Place>,
         ref_type: Type,
         place: Place,
-    ) -> Result<(VecSet<Loan>, VecSet<Place>), OxidizedError> {
-        if let TypeVariant::Reference(ref_type) = ref_type.variant {
-            // ODerefState::new_obj(step1_fn, recursive_check_fn, step2_fn, state_capture, method_name)
-            // TODO: Step 1
-            if ownership_qualifier > ref_type.ownership_qualifier {
-                return Err(OxidizedError::ViolatedOwnershipOrdering(ref_type));
-            }
-            let region = self.get_region(ref_type.region_name)?;
-            let r_loans = region.loans;
-            let excl = VecSet::new(
-                r_loans
-                    .iter()
-                    .filter_map(|l| {
-                        if l.is_reborrow {
-                            Some(l.place.clone())
-                        } else {
-                            None
-                        }
-                    })
-                    .collect::<Vec<Place>>(),
-            );
-            let new_excl_list = reborrow_exclusion_list
-                .union(excl)
-                .union(VecSet::new(vec![place.clone()]));
+    ) -> StepResult {
+        let st_clone = self.clone();
+        let st_clone2 = self.clone();
+        let st_clone3 = self.clone();
+        let ct_clone = continuation_typing.clone();
+        let ct_clone2 = continuation_typing.clone();
+        let rb_excl_clone = reborrow_exclusion_list.clone();
+        let place_clone = place.clone();
+        let place_clone2 = place.clone();
+        if let TypeVariant::Reference(reference_type) = ref_type.variant.clone() {
+            ODerefState::new_obj(
+                move || {
+                    if ownership_qualifier > reference_type.ownership_qualifier {
+                        return Err(OxidizedError::ViolatedOwnershipOrdering(reference_type));
+                    }
+                    let region = st_clone.get_region(reference_type.region_name)?;
+                    let r_loans = region.loans;
+                    let excl = VecSet::new(
+                        r_loans
+                            .iter()
+                            .filter_map(|l| {
+                                if l.is_reborrow {
+                                    Some(l.place.clone())
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect::<Vec<Place>>(),
+                    );
+                    let new_excl_list = rb_excl_clone
+                        .union(excl)
+                        .union(VecSet::new(vec![place_clone.clone()]));
 
-            let mut new_loans = VecSet::new_empty();
-            // TODO: probably a part of internal OC debugger logic
-            for loan in r_loans {
-                // TODO: recursive check fn
-                new_loans = new_loans.union(self._ownership_check(
-                    continuation_typing,
-                    loan.into(),
+                    Ok(StepEnvelope::new_ocfn_result(r_loans, new_excl_list))
+                },
+                move |loan, new_excl_list| {
+                    Ok(StepEnvelope::new_ocfn_result(
+                        st_clone2._ownership_check(
+                            &ct_clone,
+                            loan.into(),
+                            ownership_qualifier,
+                            new_excl_list,
+                        )?,
+                        new_excl_list.clone(),
+                    ))
+                },
+                move |new_excl_list| {
+                    let converted_place = place_clone2.clone().into();
+                    // TODO: Figure out the condition about existence of a type in gamma but not theta. Not really sure what it means. Maybe not relevant until I have tuples.
+                    let check_res = (|| {
+                        for region in st_clone3.regions.union(ct_clone2.clone().regions) {
+                            for loan in region.clone().loans {
+                                if (ownership_qualifier == OwnershipQualifier::Uniq
+                                    || loan.ownership_qualifier == OwnershipQualifier::Uniq)
+                                    && Into::<PlaceExpression>::into(loan.place.clone())
+                                        .overlaps(&converted_place)
+                                {
+                                    return Err(OxidizedError::UnsafePlace {
+                                        place: place_clone2,
+                                        ownership_qualifier: ownership_qualifier.to_string(),
+                                        place_expression2: loan.place.into(),
+                                        ownership_qualifier2: loan.ownership_qualifier.to_string(),
+                                    });
+                                }
+                            }
+                        }
+                        Ok(())
+                    })();
+
+                    if let Err(err) = check_res {
+                        for (place, typ) in st_clone3.explode() {
+                            if let TypeVariant::Reference(_) = typ.variant {
+                                if !new_excl_list.contains(&place) {
+                                    return Err(err);
+                                }
+                            }
+                        }
+                    }
+
+                    Ok(StepEnvelope::new_ocfn_result(VecSet::new_empty(), new_excl_list))
+                },
+                ODerefStateCapture {
+                    stack_typing: self.clone(),
+                    continuation_typing: continuation_typing.clone(),
+                    ref_type: ref_type.clone(),
+                    place,
                     ownership_qualifier,
-                    &new_excl_list,
-                )?);
-            }
-            // TODO: probably a part of internal OC debugger logic
-            new_loans.push(Loan {
-                ownership_qualifier,
-                place: place.clone(),
-                is_reborrow: true,
-            });
-
-            // TODO: Step 2
-            let converted_place = place.clone().into();
-            // TODO: Figure out the condition about existence of a type in gamma but not theta. Not really sure what it means. Maybe not relevant until I have tuples.
-            let check_res = (|| {
-                for region in self.regions.union(continuation_typing.clone().regions) {
-                    for loan in region.clone().loans {
-                        if (ownership_qualifier == OwnershipQualifier::Uniq
-                            || loan.ownership_qualifier == OwnershipQualifier::Uniq)
-                            && Into::<PlaceExpression>::into(loan.place.clone())
-                                .overlaps(&converted_place)
-                        {
-                            return Err(OxidizedError::UnsafePlace {
-                                place,
-                                ownership_qualifier: ownership_qualifier.to_string(),
-                                place_expression2: loan.place.into(),
-                                ownership_qualifier2: loan.ownership_qualifier.to_string(),
-                            });
-                        }
-                    }
-                }
-                Ok(())
-            })();
-
-            if let Err(err) = check_res {
-                for (place, typ) in self.explode() {
-                    if let TypeVariant::Reference(_) = typ.variant {
-                        if !new_excl_list.contains(&place) {
-                            return Err(err);
-                        }
-                    }
-                }
-            }
-
-            Ok((new_loans, new_excl_list))
+                    reborrow_exclusion_list: reborrow_exclusion_list.clone(),
+                },
+                "o_deref".to_string(),
+            )
         } else {
-            panic!("Unexpected match");
+            panic!("Unexpected match")
         }
     }
 
@@ -731,17 +727,14 @@ impl ConcreteTyping {
                     }
                 }
 
-                Ok(StepEnvelope {
-                    yielded_state: None,
-                    return_val: EvalReturn::new_ocfn_result(
-                        VecSet::new(vec![Loan {
-                            ownership_qualifier,
-                            place: place_clone2,
-                            is_reborrow: false,
-                        }]),
-                        VecSet::new_empty(),
-                    ),
-                })
+                Ok(StepEnvelope::new_ocfn_result(
+                    VecSet::new(vec![Loan {
+                        ownership_qualifier,
+                        place: place_clone2,
+                        is_reborrow: false,
+                    }]),
+                    VecSet::new_empty(),
+                ))
             },
             OSafePlaceStateCapture {
                 stack_typing: self.clone(),

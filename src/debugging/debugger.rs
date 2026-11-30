@@ -54,6 +54,22 @@ pub struct StepEnvelope {
     pub return_val: EvalReturn,                        // Result of TC/OC function.
 }
 
+impl StepEnvelope {
+    pub fn new_tcfn_result(stack_typing: ConcreteTyping, typ: Type) -> Self {
+        Self {
+            yielded_state: None,
+            return_val: EvalReturn::new_tcfn_result(stack_typing, typ),
+        }
+    }
+
+    pub fn new_ocfn_result(loans: VecSet<Loan>, reborrow_exclusion_list: VecSet<Place>) -> Self {
+        Self {
+            yielded_state: None,
+            return_val: EvalReturn::new_ocfn_result(loans, reborrow_exclusion_list),
+        }
+    }
+}
+
 pub type StepResult = Result<StepEnvelope, OxidizedError>;
 
 #[derive(Clone)]

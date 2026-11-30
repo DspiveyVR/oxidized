@@ -1,3 +1,4 @@
+use crate::static_analysis::data_structures::Set;
 use crate::{
     ast::OwnershipQualifier,
     debugging::debugger::*,
@@ -48,17 +49,8 @@ impl DebuggerState for ODerefState {
             s1_return.yielded_state = Some(self);
             Ok(s1_return)
         } else if let Some(_) = self.recursive_check_fn {
-            let state_capture = self.get_state_capture();
-            let (ownership_qualifier, place);
-            match state_capture {
-                StateCapture::ODerefStateCapture(state_capture) => {
-                    ownership_qualifier = state_capture.ownership_qualifier;
-                    place = state_capture.place;
-                }
-                StateCapture::OSafePlaceStateCapture(_) | StateCapture::TCEnvStateCapture(_) => {
-                    panic!("Unexpected match");
-                }
-            }
+            let ownership_qualifier = self.state_capture.ownership_qualifier;
+            let place = self.state_capture.place.clone();
 
             let r_loans = self.r_loans.as_mut().unwrap();
             let new_loans = self.new_loans.as_mut().unwrap();
@@ -99,8 +91,6 @@ impl DebuggerState for ODerefState {
     }
 
     fn step_over(mut self: Box<Self>) -> StepResult {
-        // TODO: need the new_loans.push final loan logic here
-
         let unwrap_fn_envelope =
             |env: FnEnvelope| -> Result<(VecSet<Loan>, VecSet<Place>), OxidizedError> {
                 match env {
@@ -137,7 +127,7 @@ impl DebuggerState for ODerefState {
                     cprintln!("<yellow>[called]: recursive_check_fn()</yellow>");
                 }
                 let check_return = check_fn(loan, &new_excl_list)?;
-                new_loans = extract_eval_return(check_return.return_val)?.0;
+                new_loans = new_loans.union(extract_eval_return(check_return.return_val)?.0);
             }
             self.recursive_check_fn = None;
             self.new_loans = Some(new_loans);
@@ -160,9 +150,15 @@ impl DebuggerState for ODerefState {
                     cprintln!("<yellow>[called]: recursive_check_fn()</yellow>");
                 }
                 let check_return = check_fn(loan, &new_excl_list)?;
-                new_loans = extract_eval_return(check_return.return_val)?.0;
+                new_loans = new_loans.union(extract_eval_return(check_return.return_val)?.0);
             }
+
             self.recursive_check_fn = None;
+            new_loans.push(Loan {
+                ownership_qualifier: self.state_capture.ownership_qualifier,
+                place: self.state_capture.place.clone(),
+                is_reborrow: true,
+            });
             self.new_loans = Some(new_loans);
 
             if DEBUG_OUTPUT {
@@ -213,7 +209,8 @@ impl DebuggerState for ODerefState {
                 } else {
                     // Result of one recursive check call
 
-                    self.new_loans = Some(fn_return.loans.clone());
+                    let new_loans = self.new_loans.as_mut().unwrap();
+                    *new_loans = new_loans.union(fn_return.loans.clone());
                     if let Some(_) = self.step2_fn {
                         Ok(EvalReturn::DebuggerState(self))
                     } else {

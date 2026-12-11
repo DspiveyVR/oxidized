@@ -543,7 +543,6 @@ impl ConcreteTyping {
         ownership_qualifier: OwnershipQualifier,
         reborrow_exclusion_list: &VecSet<Place>,
     ) -> Result<VecSet<Loan>, OxidizedError> {
-        // TODO: I think this needs a state for itself
 
         let tc = self.compute_type(place_expression.clone(), ownership_qualifier)?;
         let mut next_excl = reborrow_exclusion_list.clone();
@@ -557,7 +556,7 @@ impl ConcreteTyping {
                     is_deref,
                 } in entries
                 {
-                    if is_deref {
+                    if is_deref { // I forgot why there's no else condition. Probably figure that out.
                         (final_loans, next_excl) = self.o_deref(
                             continuation_typing,
                             ownership_qualifier,

@@ -1,4 +1,4 @@
-use crate::static_analysis::data_structures::Set;
+use crate::static_analysis::data_structures::{Set, TypeComputationEntry};
 use crate::{
     ast::OwnershipQualifier,
     debugging::debugger::*,
@@ -13,6 +13,32 @@ pub type OCResult = Result<OCFnReturn, OxidizedError>;
 pub struct OCFnReturn {
     pub loans: VecSet<Loan>,
     pub reborrow_exclusion_list: VecSet<Place>,
+}
+
+/*
+Capture { ..typings, pe, omega, excl }
+State {
+    tc,
+    next_excl,
+    final_loans,
+    Enum {
+        place_tc,
+        deref_chain_tc: IntoIter
+    }
+}
+
+
+ */
+
+#[derive(Clone)]
+pub enum OCTypeComputation {
+    Place(TypeComputationEntry),
+    DerefChain(IntoIter<TypeComputationEntry>)
+}
+
+pub struct OCState {
+
+    step1_fn: Option<Box<OC0ParamFn>>,
 }
 
 #[derive(Clone)]

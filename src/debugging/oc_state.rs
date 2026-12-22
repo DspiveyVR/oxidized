@@ -106,26 +106,16 @@ impl DebuggerState for OCState {
                     );
                 }
 
-                // NEXT TODO
-                if let None = self.r_loans {
-                    // Result of 1st step
+                self.final_loans = fn_return.loans;
+                self.next_excl = fn_return.reborrow_exclusion_list;
 
-                    self.r_loans = Some(fn_return.loans.into_iter());
-                    self.new_excl_list = Some(fn_return.reborrow_exclusion_list);
-                    Ok(EvalReturn::DebuggerState(self))
-                } else {
-                    // Result of one recursive check call
-
-                    let new_loans = self.new_loans.as_mut().unwrap();
-                    *new_loans = new_loans.union(fn_return.loans.clone());
-                    if let Some(_) = self.step2_fn {
-                        Ok(EvalReturn::DebuggerState(self))
-                    } else {
-                        Ok(EvalReturn::new_ocfn_result(
-                            fn_return.loans,
-                            fn_return.reborrow_exclusion_list,
-                        ))
-                    }
+                match (&self.place_fn, &self.deref_chain_fn) {
+                    // Evaluation has completed if either of these function pointers are None
+                    (None, _) | (_, None) => Ok(EvalReturn::new_ocfn_result(
+                        self.final_loans,
+                        self.next_excl,
+                    )),
+                    _ => Ok(EvalReturn::DebuggerState(self)),
                 }
             }
             FnEnvelope::TCResult(_) => panic!("Unexpected match"),
@@ -133,11 +123,11 @@ impl DebuggerState for OCState {
     }
 
     fn get_state_capture(&self) -> StateCapture {
-        StateCapture::ODerefStateCapture(self.state_capture.clone())
+        StateCapture::TCEnvStateCapture(self.state_capture.clone())
     }
 
     fn get_state_name(&self) -> String {
-        "ODerefState".to_string()
+        "OCState".to_string()
     }
 
     fn get_method_name(&self) -> String {

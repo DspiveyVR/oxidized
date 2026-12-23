@@ -54,10 +54,23 @@ impl DebuggerState for OCState {
                         cprintln!("{}", step_into_str);
                         cprintln!("<yellow>[called]: deref_chain_fn()</yellow>");
                     }
-                    let mut deref_chain_return =
-                        (self.deref_chain_fn.as_ref().unwrap())(entry.clone(), &self.next_excl)?;
-                    deref_chain_return.yielded_state = Some(self);
-                    Ok(deref_chain_return)
+                    // I forgot why the is deref condition is here. prob figure that out.
+                    if entry.is_deref {
+                        let mut deref_chain_return = (self.deref_chain_fn.as_ref().unwrap())(
+                            entry.clone(),
+                            &self.next_excl,
+                        )?;
+                        deref_chain_return.yielded_state = Some(self);
+                        Ok(deref_chain_return)
+                    } else {
+                        Ok(StepEnvelope {
+                            return_val: EvalReturn::new_ocfn_result(
+                                self.final_loans.clone(),
+                                self.next_excl.clone(),
+                            ),
+                            yielded_state: Some(self),
+                        })
+                    }
                 } else {
                     if DEBUG_OUTPUT {
                         cprintln!("{}", step_into_str);
@@ -82,7 +95,49 @@ impl DebuggerState for OCState {
     }
 
     fn step_over(mut self: Box<Self>) -> StepResult {
-        todo!()
+        let unwrap_fn_envelope =
+            |env: FnEnvelope| -> Result<(VecSet<Loan>, VecSet<Place>), OxidizedError> {
+                match env {
+                    FnEnvelope::OCResult(fn_return) => {
+                        let fn_return = fn_return?;
+                        Ok((fn_return.loans, fn_return.reborrow_exclusion_list))
+                    }
+                    FnEnvelope::TCResult(_) => panic!("Unexpected match"),
+                }
+            };
+        let extract_eval_return = |eval_return: EvalReturn| match eval_return {
+            EvalReturn::FnResult(env) => unwrap_fn_envelope(env?),
+            EvalReturn::DebuggerState(state) => {
+                let env = state.evaluate()?;
+                unwrap_fn_envelope(env)
+            }
+        };
+
+        match self.type_comp {
+            OCTypeComputation::Place(_) => self.step_into(),
+            OCTypeComputation::DerefChain(ref mut entries) => {
+                let deref_chain_fn = self.deref_chain_fn.as_ref().unwrap();
+                for entry in entries {
+                    if DEBUG_OUTPUT {
+                        cprintln!("<yellow>[called]: deref_chain_fn()</yellow>");
+                    }
+                    // I forgot why the is deref condition is here. prob figure that out.
+                    if entry.is_deref {
+                        let deref_return = deref_chain_fn(entry, &self.next_excl)?;
+                        (self.final_loans, self.next_excl) =
+                            extract_eval_return(deref_return.return_val)?;
+                    }
+                }
+
+                Ok(StepEnvelope {
+                    return_val: EvalReturn::new_ocfn_result(
+                        self.final_loans.clone(),
+                        self.next_excl.clone(),
+                    ),
+                    yielded_state: Some(self),
+                })
+            }
+        }
     }
 
     fn evaluate(self: Box<Self>) -> GenericFnResult {
@@ -138,13 +193,13 @@ impl DebuggerState for OCState {
 impl OCState {
     pub fn new_obj<
         OCOuterCheckFn: Fn(TypeComputationEntry, &VecSet<Place>) -> StepResult + 'static,
+        OCOuterCheckFn2: Fn(TypeComputationEntry, &VecSet<Place>) -> StepResult + 'static,
     >(
         type_comp: OCTypeComputation,
         deref_chain_fn: OCOuterCheckFn,
-        place_fn: OCOuterCheckFn,
+        place_fn: OCOuterCheckFn2,
         state_capture: TCEnvStateCapture,
         next_excl: VecSet<Place>,
-        final_loans: VecSet<Loan>,
         method_name: String,
     ) -> StepResult {
         Ok(StepEnvelope {
@@ -155,7 +210,7 @@ impl OCState {
                 place_fn: Some(Box::new(place_fn)),
                 state_capture,
                 next_excl,
-                final_loans,
+                final_loans: VecSet::new_empty(),
                 method_name,
             })),
         })
@@ -286,7 +341,7 @@ impl DebuggerState for ODerefState {
             s2_return.yielded_state = Some(self);
             Ok(s2_return)
         } else if let Some(_) = self.recursive_check_fn {
-            let r_loans = self.r_loans.clone().unwrap();
+            let r_loans = self.r_loans.as_mut().unwrap();
             let new_excl_list = self.new_excl_list.clone().unwrap();
 
             let mut new_loans = VecSet::new_empty();

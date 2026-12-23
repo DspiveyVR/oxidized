@@ -19,7 +19,7 @@ After working on the OC part of the debugger I want to work on refactoring my ty
 "Unexpected match" panics. Similarly for the panic on the ocsafeplace but if that's the only one then it might not be worth the refactor.
 
 TODO:
-Some of the TC rules/TCState methods probably need handling for the OC state stuff. Right now I think those match arms use the todo macro. 
+Some of the TC rules/TCState methods probably need handling for the OC state stuff. Right now I think those match arms use the todo macro.
 
 */
 
@@ -30,6 +30,8 @@ use crate::ast::OwnershipQualifier;
 use crate::debugging::debugger::EvalReturn;
 use crate::debugging::debugger::StepEnvelope;
 use crate::debugging::debugger::StepResult;
+use crate::debugging::oc_state::OCState;
+use crate::debugging::oc_state::OCTypeComputation;
 use crate::debugging::oc_state::ODerefState;
 use crate::debugging::oc_state::ODerefStateCapture;
 use crate::debugging::oc_state::OSafePlaceState;
@@ -239,6 +241,8 @@ impl Expression {
 
                     let place_expression: PlaceExpression = (*e).clone().try_into()?;
 
+                    // TODO: this obj will need a separate function for oc that returns the loans
+                    // so I think t_borrow will need its own state type.
                     let loans = stack_typing.ownership_check(
                         &continuation_typing,
                         place_expression.clone(),
@@ -527,7 +531,7 @@ impl ConcreteTyping {
         continuation_typing: &Self,
         place_expression: PlaceExpression,
         ownership_qualifier: OwnershipQualifier,
-    ) -> Result<VecSet<Loan>, OxidizedError> {
+    ) -> StepResult {
         self._ownership_check(
             continuation_typing,
             place_expression,
@@ -542,38 +546,38 @@ impl ConcreteTyping {
         place_expression: PlaceExpression,
         ownership_qualifier: OwnershipQualifier,
         reborrow_exclusion_list: &VecSet<Place>,
-    ) -> Result<VecSet<Loan>, OxidizedError> {
-
+    ) -> StepResult {
         let tc = self.compute_type(place_expression.clone(), ownership_qualifier)?;
-        let mut next_excl = reborrow_exclusion_list.clone();
-        let mut final_loans = VecSet::new_empty();
-
-        match tc {
-            TypeComputation::DerefChain(entries) => {
-                for TypeComputationEntry {
-                    typ,
-                    place,
-                    is_deref,
-                } in entries
-                {
-                    if is_deref { // I forgot why there's no else condition. Probably figure that out.
-                        (final_loans, next_excl) = self.o_deref(
-                            continuation_typing,
-                            ownership_qualifier,
-                            &next_excl,
-                            typ,
-                            place,
-                        )?
-                    }
+        let st_clone1 = self.clone();
+        let st_clone2 = self.clone();
+        let ct_clone1 = continuation_typing.clone();
+        let ct_clone2 = continuation_typing.clone();
+        OCState::new_obj(
+            match tc {
+                TypeComputation::DerefChain(entries) => {
+                    OCTypeComputation::DerefChain(entries.into_iter())
                 }
-            }
-            TypeComputation::Place(TypeComputationEntry { place, .. }) => {
-                final_loans =
-                    self.o_safe_place(continuation_typing, place, ownership_qualifier, &next_excl)?
-            }
-        }
-
-        Ok(final_loans)
+                TypeComputation::Place(entry) => OCTypeComputation::Place(entry),
+            },
+            move |entry: TypeComputationEntry, next_excl: &VecSet<Place>| {
+                st_clone1.o_deref(
+                    &ct_clone1,
+                    ownership_qualifier,
+                    next_excl,
+                    entry.typ,
+                    entry.place,
+                )
+            },
+            move |entry: TypeComputationEntry, next_excl: &VecSet<Place>| {
+                st_clone2.o_safe_place(&ct_clone2, entry.place, ownership_qualifier, next_excl)
+            },
+            TCEnvStateCapture {
+                stack_typing: self.clone(),
+                continuation_typing: continuation_typing.clone(),
+            },
+            reborrow_exclusion_list.clone(),
+            "_ownership_check".to_string(),
+        )
     }
 
     fn o_deref(
@@ -619,15 +623,12 @@ impl ConcreteTyping {
                     Ok(StepEnvelope::new_ocfn_result(r_loans, new_excl_list))
                 },
                 move |loan, new_excl_list| {
-                    Ok(StepEnvelope::new_ocfn_result(
-                        st_clone2._ownership_check(
-                            &ct_clone,
-                            loan.into(),
-                            ownership_qualifier,
-                            new_excl_list,
-                        )?,
-                        new_excl_list.clone(),
-                    ))
+                    st_clone2._ownership_check(
+                        &ct_clone,
+                        loan.into(),
+                        ownership_qualifier,
+                        new_excl_list,
+                    )
                 },
                 move |new_excl_list| {
                     let converted_place = place_clone2.clone().into();
@@ -662,7 +663,10 @@ impl ConcreteTyping {
                         }
                     }
 
-                    Ok(StepEnvelope::new_ocfn_result(VecSet::new_empty(), new_excl_list))
+                    Ok(StepEnvelope::new_ocfn_result(
+                        VecSet::new_empty(),
+                        new_excl_list,
+                    ))
                 },
                 ODerefStateCapture {
                     stack_typing: self.clone(),

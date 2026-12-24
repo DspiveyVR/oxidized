@@ -18,6 +18,22 @@ impl Display for TExprState {
     }
 }
 
+impl Display for TBorrowState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let StateCapture::TCEnvStateCapture(env) = self.get_state_capture() {
+            write!(
+                f,
+                "TExprState:{} {{ state: ({}, {}) }}",
+                self.get_method_name(),
+                env.stack_typing,
+                env.continuation_typing
+            )
+        } else {
+            panic!("Unexpected match")
+        }
+    }
+}
+
 impl Display for TLetrgnState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if let StateCapture::TCEnvStateCapture(env) = self.get_state_capture() {

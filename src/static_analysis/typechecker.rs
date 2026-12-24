@@ -27,6 +27,7 @@ use super::data_structures::*;
 use crate::ast::Constant;
 use crate::ast::Expression;
 use crate::ast::OwnershipQualifier;
+use crate::ast::ReferenceAnnotation;
 use crate::debugging::debugger::EvalReturn;
 use crate::debugging::debugger::StepEnvelope;
 use crate::debugging::debugger::StepResult;
@@ -225,54 +226,57 @@ impl Expression {
     ) -> StepResult {
         let st_clone = stack_typing.clone();
         let ct_clone = continuation_typing.clone();
+        let place_expression: PlaceExpression;
+        let ref_annotation: ReferenceAnnotation;
+        if let Expression::Ref(ref_annotation, e) = self {
+            place_expression = (*e).clone().try_into()?;
+            ref_annotation = ref_annotation;
+        } else {
+            panic!("Unexpected match");
+        }
+
         TExprState::new_obj(
             move || {
                 let stack_typing = st_clone;
                 let continuation_typing = ct_clone;
-                if let Expression::Ref(ref_annotation, e) = self {
-                    let mut region = stack_typing.get_region(ref_annotation.0.to_string())?;
-                    if !region.loans.is_empty() {
-                        return Err(OxidizedError::NonemptyRegion(
-                            ref_annotation.0.clone(),
-                            region.loans.clone(),
-                        ));
-                    }
-                    // TODO: rnic
-
-                    let place_expression: PlaceExpression = (*e).clone().try_into()?;
-
-                    // TODO: this obj will need a separate function for oc that returns the loans
-                    // so I think t_borrow will need its own state type.
-                    let loans = stack_typing.ownership_check(
-                        &continuation_typing,
-                        place_expression.clone(),
-                        ref_annotation.1,
-                    )?;
-
-                    let place_expression_type = err_if_dead(
-                        stack_typing
-                            .flat_compute_type(place_expression, ref_annotation.1)?
-                            .clone(),
-                    )?;
-
-                    let ref_type = Type {
-                        variable: None,
-                        variant: TypeVariant::Reference(ReferenceType {
-                            region_name: ref_annotation.0.to_string(),
-                            ownership_qualifier: ref_annotation.1,
-                            target_type: Box::new(place_expression_type),
-                        }),
-                        is_sized: Ternary::Yes,
-                        is_dead: Ternary::No,
-                    };
-
-                    region = region.set_loans(loans);
-
-                    let test = stack_typing.set_region(ref_annotation.0.to_string(), region);
-                    Ok(StepEnvelope::new_tcfn_result(test, ref_type))
-                } else {
-                    panic!("Unexpected error");
+                let mut region = stack_typing.get_region(ref_annotation.0.to_string())?;
+                if !region.loans.is_empty() {
+                    return Err(OxidizedError::NonemptyRegion(
+                        ref_annotation.0.clone(),
+                        region.loans.clone(),
+                    ));
                 }
+                // TODO: rnic
+
+                // TODO: this obj will need a separate function for oc that returns the loans
+                // so I think t_borrow will need its own state type.
+                let loans = stack_typing.ownership_check(
+                    &continuation_typing,
+                    place_expression.clone(),
+                    ref_annotation.1,
+                )?;
+
+                let place_expression_type = err_if_dead(
+                    stack_typing
+                        .flat_compute_type(place_expression, ref_annotation.1)?
+                        .clone(),
+                )?;
+
+                let ref_type = Type {
+                    variable: None,
+                    variant: TypeVariant::Reference(ReferenceType {
+                        region_name: ref_annotation.0.to_string(),
+                        ownership_qualifier: ref_annotation.1,
+                        target_type: Box::new(place_expression_type),
+                    }),
+                    is_sized: Ternary::Yes,
+                    is_dead: Ternary::No,
+                };
+
+                region = region.set_loans(loans);
+
+                let test = stack_typing.set_region(ref_annotation.0.to_string(), region);
+                Ok(StepEnvelope::new_tcfn_result(test, ref_type))
             },
             TCEnvStateCapture {
                 stack_typing: stack_typing.clone(),

@@ -1,25 +1,20 @@
 use crate::debugging::debugger::*;
+use crate::debugging::oc_state::OC0ParamFn;
+use crate::debugging::oc_state::OCResult;
 use crate::static_analysis::data_structures::*;
 use color_print::cprintln;
+use core::panic;
 use std::println;
 use std::vec;
 
 pub type TCFnResult = Result<(ConcreteTyping, Type), OxidizedError>;
 // FIXME: For now i'll ignore the continuation typing
 type TC0ParamFn = dyn FnOnce() -> StepResult;
+type TCLoanParamFn = dyn FnOnce(VecSet<Loan>) -> StepResult;
 type TC1ParamFn = dyn FnOnce(ConcreteTyping) -> StepResult;
 type TCPopVarsFn = dyn FnOnce(TCFnResult) -> StepResult;
 type TC2ParamFn = dyn FnOnce(ConcreteTyping, Type) -> StepResult;
 type TC3ParamFn = dyn FnOnce(ConcreteTyping, Type, Type) -> StepResult;
-
-// impl FnResult {
-//     fn get_tc(self) -> TCFnResult {
-//         match self {
-//             FnResult::TCResult(res) => res,
-//             FnResult::OCResult(_) => panic!("Not TC"),
-//         }
-//     }
-// }
 
 #[derive(Clone)]
 pub struct TCEnvStateCapture {
@@ -31,6 +26,13 @@ pub struct TExprState {
     e_fn: Option<Box<TC0ParamFn>>,
     env_state: TCEnvStateCapture,
     method_name: String,
+}
+
+pub struct TBorrowState {
+    check_fn: Option<Box<OC0ParamFn>>,
+    oc_result: Option<OCResult>,
+    e_fn: Option<Box<TCLoanParamFn>>,
+    env_state: TCEnvStateCapture,
 }
 
 pub struct TLetrgnState {
@@ -133,6 +135,148 @@ impl TExprState {
                 e_fn: Some(Box::new(e_fn)),
                 env_state,
                 method_name,
+            })),
+        })
+    }
+}
+
+impl DebuggerState for TBorrowState {
+    fn step_into(mut self: Box<Self>) -> StepResult {
+        if let Some(_) = self.oc_result {
+            return self.step_over();
+        }
+        if DEBUG_OUTPUT {
+            cprintln!("<red>[[step_into]]\n{}</red>", self);
+            cprintln!("<yellow>[called]: check_fn()</yellow>");
+        }
+        let mut oc_return = (self.check_fn.take().unwrap())()?;
+        oc_return.yielded_state = Some(self);
+        Ok(oc_return)
+    }
+
+    fn step_over(mut self: Box<Self>) -> StepResult {
+        if DEBUG_OUTPUT {
+            cprintln!("<red>[[step_over]]\n{}</red>", self);
+        }
+        if let Some(result) = self.oc_result.clone() {
+            if DEBUG_OUTPUT {
+                cprintln!("<yellow>[called]: e_fn({})</yellow>", result.clone()?.loans,);
+            }
+            let mut e_return = (self.e_fn.take().unwrap())(result?.loans)?;
+            e_return.yielded_state = Some(self);
+            Ok(e_return)
+        } else {
+            if DEBUG_OUTPUT {
+                cprintln!("<yellow>[called]: check_fn()</yellow>");
+            }
+            let oc_return = (self.check_fn.take().unwrap())()?;
+            match oc_return {
+                StepEnvelope {
+                    return_val: EvalReturn::FnResult(result),
+                    ..
+                } => {
+                    let oc_result = result?;
+                    match oc_result {
+                        FnEnvelope::OCResult(oc_result) => {
+                            self.oc_result = Some(oc_result.clone());
+                            let oc_value = oc_result?;
+                            if DEBUG_OUTPUT {
+                                cprintln!(
+                                    "<yellow>[called]: e_fn({})</yellow>",
+                                    oc_value.clone().loans,
+                                );
+                            }
+                            let mut e_return = (self.e_fn.take().unwrap())(oc_value.loans)?;
+                            e_return.yielded_state = Some(self);
+                            Ok(e_return)
+                        }
+                        FnEnvelope::TCResult(_) => panic!("Unexpected match"),
+                    }
+                }
+                StepEnvelope {
+                    return_val: EvalReturn::DebuggerState(state),
+                    ..
+                } => {
+                    let oc_result = state.evaluate()?;
+                    match oc_result {
+                        FnEnvelope::OCResult(oc_result) => {
+                            self.oc_result = Some(oc_result.clone());
+                            let oc_value = oc_result?;
+
+                            if DEBUG_OUTPUT {
+                                cprintln!(
+                                    "<yellow>[called]: e_fn({})</yellow>",
+                                    oc_value.clone().loans,
+                                );
+                            }
+                            let mut e_return = (self.e_fn.take().unwrap())(oc_value.loans)?;
+                            e_return.yielded_state = Some(self);
+                            Ok(e_return)
+                        }
+                        FnEnvelope::TCResult(_) => panic!("Unexpected match"),
+                    }
+                }
+            }
+        }
+    }
+
+    fn evaluate(self: Box<Self>) -> GenericFnResult {
+        if DEBUG_OUTPUT {
+            cprintln!("<red>[[evaluate]]\n{}</red>", self);
+        }
+        let mut debugger = Debugger::new(self);
+        debugger._evaluate()
+    }
+
+    // TODO: need to assign the uhh oc whatever
+    fn handle_result(self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
+        todo!();
+        match result {
+            FnEnvelope::TCResult(result) => {
+                if DEBUG_OUTPUT {
+                    cprintln!(
+                        "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
+                        result.clone()?.0,
+                        result.clone()?.1,
+                        self
+                    );
+                }
+
+                Ok(EvalReturn::FnResult(Ok(FnEnvelope::TCResult(result))))
+            }
+            FnEnvelope::OCResult(ocfn_return) => todo!(),
+        }
+    }
+
+    fn get_state_capture(&self) -> StateCapture {
+        StateCapture::TCEnvStateCapture(self.env_state.clone())
+    }
+
+    fn get_state_name(&self) -> String {
+        "Borrow".to_string()
+    }
+
+    fn get_method_name(&self) -> String {
+        "t_borrow".to_string()
+    }
+}
+
+impl TBorrowState {
+    pub fn new_obj<
+        OC0ParamFn: FnOnce() -> StepResult + 'static,
+        TCLoanParamFn: FnOnce(VecSet<Loan>) -> StepResult + 'static,
+    >(
+        check_fn: OC0ParamFn,
+        e_fn: TCLoanParamFn,
+        env_state: TCEnvStateCapture,
+    ) -> StepResult {
+        Ok(StepEnvelope {
+            yielded_state: None,
+            return_val: EvalReturn::DebuggerState(Box::new(Self {
+                check_fn: Some(Box::new(check_fn)),
+                e_fn: Some(Box::new(e_fn)),
+                env_state,
+                oc_result: None,
             })),
         })
     }

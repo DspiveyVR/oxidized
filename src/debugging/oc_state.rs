@@ -477,7 +477,7 @@ pub struct OSafePlaceStateCapture {
     pub reborrow_exclusion_list: VecSet<Place>,
 }
 
-type OC0ParamFn = dyn FnOnce() -> StepResult;
+pub type OC0ParamFn = dyn FnOnce() -> StepResult;
 type OCDerefRecursiveCheckFn = dyn Fn(Loan, &VecSet<Place>) -> StepResult;
 type OCDerefStep2Fn = dyn FnOnce(VecSet<Place>) -> StepResult;
 

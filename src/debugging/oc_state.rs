@@ -5,7 +5,8 @@ use crate::{
     debugging::debugger::*,
     static_analysis::data_structures::{ConcreteTyping, Loan, OxidizedError, Place, Type, VecSet},
 };
-use color_print::cprintln;
+use color_print::{cformat, cprintln};
+use core::panic;
 use std::vec::IntoIter;
 
 pub type OCResult = Result<OCFnReturn, OxidizedError>;
@@ -36,7 +37,7 @@ pub struct OCState {
 
 impl DebuggerState for OCState {
     fn step_into(mut self: Box<Self>) -> StepResult {
-        let step_into_str = format!("<red>[[step_into]]\n{}</red>", self);
+        let step_into_str = cformat!("<red>[[step_into]]\n{}</red>", self);
         match self.type_comp {
             OCTypeComputation::Place(ref entry) => {
                 if DEBUG_OUTPUT {
@@ -154,7 +155,7 @@ impl DebuggerState for OCState {
                 let fn_return = fn_return?;
                 if DEBUG_OUTPUT {
                     cprintln!(
-                        "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
+                        "<red>[[handle_result]]: \n<white>loans: {},\nexcl: {}</white>\n{}</red>",
                         fn_return.loans.clone(),
                         fn_return.reborrow_exclusion_list.clone(),
                         self
@@ -240,7 +241,7 @@ pub struct ODerefState {
 
 impl DebuggerState for ODerefState {
     fn step_into(mut self: Box<Self>) -> StepResult {
-        let step_into_str = format!("<red>[[step_into]]\n{}</red>", self);
+        let step_into_str = cformat!("<red>[[step_into]]\n{}</red>", self);
         if let Some(_) = self.step1_fn {
             if DEBUG_OUTPUT {
                 cprintln!("{}", step_into_str);
@@ -332,14 +333,20 @@ impl DebuggerState for ODerefState {
                 new_loans = new_loans.union(extract_eval_return(check_return.return_val)?.0);
             }
             self.recursive_check_fn = None;
-            self.new_loans = Some(new_loans);
+            new_loans.push(Loan {
+                ownership_qualifier: self.state_capture.ownership_qualifier,
+                place: self.state_capture.place.clone(),
+                is_reborrow: true,
+            });
+            self.new_loans = Some(new_loans.clone());
+            self.new_excl_list = Some(new_excl_list.clone());
 
             if DEBUG_OUTPUT {
                 cprintln!("<yellow>[called]: step2_fn()</yellow>");
             }
-            let mut s2_return = (self.step2_fn.take().unwrap())(new_excl_list)?;
-            s2_return.yielded_state = Some(self);
-            Ok(s2_return)
+            let _ = (self.step2_fn.take().unwrap())(new_excl_list.clone())?;
+
+            Ok(StepEnvelope::new_ocfn_result(new_loans, new_excl_list))
         } else if let Some(_) = self.recursive_check_fn {
             let r_loans = self.r_loans.as_mut().unwrap();
             let new_excl_list = self.new_excl_list.clone().unwrap();
@@ -361,23 +368,26 @@ impl DebuggerState for ODerefState {
                 place: self.state_capture.place.clone(),
                 is_reborrow: true,
             });
-            self.new_loans = Some(new_loans);
+            self.new_loans = Some(new_loans.clone());
 
             if DEBUG_OUTPUT {
                 cprintln!("<yellow>[called]: step2_fn()</yellow>");
             }
-            let mut s2_return = (self.step2_fn.take().unwrap())(new_excl_list)?;
-            s2_return.yielded_state = Some(self);
-            Ok(s2_return)
+
+            let _ = (self.step2_fn.take().unwrap())(new_excl_list.clone())?;
+
+            Ok(StepEnvelope::new_ocfn_result(new_loans, new_excl_list))
         } else {
             if DEBUG_OUTPUT {
                 cprintln!("<yellow>[called]: step2_fn()</yellow>");
             }
 
-            let mut s2_return =
-                (self.step2_fn.take().unwrap())(self.new_excl_list.clone().unwrap())?;
-            s2_return.yielded_state = Some(self);
-            Ok(s2_return)
+            let _ = (self.step2_fn.take().unwrap())(self.new_excl_list.clone().unwrap())?;
+
+            Ok(StepEnvelope::new_ocfn_result(
+                self.new_loans.unwrap(),
+                self.new_excl_list.unwrap(),
+            ))
         }
     }
 
@@ -395,7 +405,7 @@ impl DebuggerState for ODerefState {
                 let fn_return = fn_return?;
                 if DEBUG_OUTPUT {
                     cprintln!(
-                        "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
+                        "<red>[[handle_result]]: \n<white>loans: {},\nexcl: {}</white>\n{}</red>",
                         fn_return.loans.clone(),
                         fn_return.reborrow_exclusion_list.clone(),
                         self

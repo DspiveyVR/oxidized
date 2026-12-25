@@ -28,7 +28,6 @@ use crate::ast::Constant;
 use crate::ast::Expression;
 use crate::ast::OwnershipQualifier;
 use crate::ast::ReferenceAnnotation;
-use crate::debugging::debugger::EvalReturn;
 use crate::debugging::debugger::StepEnvelope;
 use crate::debugging::debugger::StepResult;
 use crate::debugging::oc_state::OCState;
@@ -224,22 +223,26 @@ impl Expression {
         stack_typing: ConcreteTyping,
         continuation_typing: ConcreteTyping,
     ) -> StepResult {
-        let st_clone = stack_typing.clone();
-        let ct_clone = continuation_typing.clone();
+        let st_clone1 = stack_typing.clone();
+        let ct_clone1 = continuation_typing.clone();
+        let st_clone2 = stack_typing.clone();
+        let ct_clone2 = continuation_typing.clone();
         let place_expression: PlaceExpression;
         let ref_annotation: ReferenceAnnotation;
-        if let Expression::Ref(ref_annotation, e) = self {
+        if let Expression::Ref(annotation, e) = self {
             place_expression = (*e).clone().try_into()?;
-            ref_annotation = ref_annotation;
+            ref_annotation = annotation;
         } else {
             panic!("Unexpected match");
         }
+        let pe_clone = place_expression.clone();
+        let ref_clone = ref_annotation.clone();
 
-        TExprState::new_obj(
+        TBorrowState::new_obj(
             move || {
-                let stack_typing = st_clone;
-                let continuation_typing = ct_clone;
-                let mut region = stack_typing.get_region(ref_annotation.0.to_string())?;
+                let stack_typing = st_clone1;
+                let continuation_typing = ct_clone1;
+                let region = stack_typing.get_region(ref_annotation.0.to_string())?;
                 if !region.loans.is_empty() {
                     return Err(OxidizedError::NonemptyRegion(
                         ref_annotation.0.clone(),
@@ -248,14 +251,17 @@ impl Expression {
                 }
                 // TODO: rnic
 
-                // TODO: this obj will need a separate function for oc that returns the loans
-                // so I think t_borrow will need its own state type.
-                let loans = stack_typing.ownership_check(
+                stack_typing.ownership_check(
                     &continuation_typing,
                     place_expression.clone(),
                     ref_annotation.1,
-                )?;
-
+                )
+            },
+            move |loans: VecSet<Loan>| {
+                let stack_typing = st_clone2;
+                let continuation_typing = ct_clone2;
+                let place_expression = pe_clone;
+                let ref_annotation = ref_clone;
                 let place_expression_type = err_if_dead(
                     stack_typing
                         .flat_compute_type(place_expression, ref_annotation.1)?
@@ -273,7 +279,9 @@ impl Expression {
                     is_dead: Ternary::No,
                 };
 
-                region = region.set_loans(loans);
+                let region = stack_typing
+                    .get_region(ref_annotation.0.to_string())?
+                    .set_loans(loans);
 
                 let test = stack_typing.set_region(ref_annotation.0.to_string(), region);
                 Ok(StepEnvelope::new_tcfn_result(test, ref_type))
@@ -282,7 +290,6 @@ impl Expression {
                 stack_typing: stack_typing.clone(),
                 continuation_typing,
             },
-            "t_borrow".to_string(),
         )
     }
 

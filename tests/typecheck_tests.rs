@@ -89,7 +89,10 @@ fn full_program(#[case] program: TestProgram, #[case] n: u32) {
                                     Ok(val) => format!("{}", val.0),
                                     Err(err) => format!("{}", err),
                                 },
-                                FnEnvelope::OCResult(ocfn_return) => todo!(),
+                                FnEnvelope::OCResult(res) => match res {
+                                    Ok(val) => format!("loans: {},\nexcl: {}", val.loans, val.reborrow_exclusion_list),
+                                    Err(err) => format!("{}", err),
+                                },
                             }),
                             Err(err) => format!("{}", err),
                         }

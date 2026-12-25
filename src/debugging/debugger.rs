@@ -5,7 +5,6 @@
 */
 
 use crate::debugging::oc_state::OCResult;
-use crate::debugging::oc_state::ODerefState;
 use crate::debugging::oc_state::ODerefStateCapture;
 use crate::debugging::oc_state::OSafePlaceStateCapture;
 use crate::debugging::tc_state::*;
@@ -159,41 +158,48 @@ impl Debugger {
         }
     }
 
-    // pub fn evaluate(&mut self) -> GenericFnResult {
-    //     if DEBUG_OUTPUT {
-    //         cprintln!("<cyan>Eval Begin</cyan>");
-    //     }
-    //     while !self.states.is_empty() {
-    //         match self.step_over() {
-    //             Ok((Some(final_result), Some(prev_result))) => {
-    //                 if DEBUG_OUTPUT {
-    //                     cprintln!("<cyan>Eval End</cyan>");
-    //                 }
-    //                 match final_result {
-    //                     FnEnvelope::TCResult(final_result) => {
-    //                         println!("[[final_result]]:\n{}\n[[prev_result]]:", final_result?.0);
-    //                     }
-    //                     FnEnvelope::OCResult(ocfn_return) => todo!(),
-    //                 }
-    //                 return Ok(prev_result);
-    //             }
-    //             Ok((Some(final_result), None)) => {
-    //                 if DEBUG_OUTPUT {
-    //                     cprintln!("<cyan>Eval End</cyan>");
-    //                 }
-    //                 return Ok(final_result);
-    //             }
-    //             Err(err) => {
-    //                 if DEBUG_OUTPUT {
-    //                     cprintln!("<cyan>Eval End</cyan>");
-    //                 }
-    //                 return Err(err);
-    //             }
-    //             _ => continue,
-    //         }
-    //     }
-    //     panic!("failed to evaluate");
-    // }
+    pub fn evaluate(&mut self) -> GenericFnResult {
+        if DEBUG_OUTPUT {
+            cprintln!("<cyan>Eval Begin</cyan>");
+        }
+        while !self.states.is_empty() {
+            match self.step_over() {
+                Ok((Some(final_result), Some(prev_result))) => {
+                    if DEBUG_OUTPUT {
+                        cprintln!("<cyan>Eval End</cyan>");
+                    }
+                    match final_result {
+                        FnEnvelope::TCResult(final_result) => {
+                            println!("[[final_result]]:\n{}\n[[prev_result]]:", final_result?.0);
+                        }
+                        FnEnvelope::OCResult(final_result) => {
+                            let val = final_result?;
+
+                            println!(
+                                "loans: {},\nexcl: {}",
+                                val.loans, val.reborrow_exclusion_list
+                            );
+                        }
+                    }
+                    return Ok(prev_result);
+                }
+                Ok((Some(final_result), None)) => {
+                    if DEBUG_OUTPUT {
+                        cprintln!("<cyan>Eval End</cyan>");
+                    }
+                    return Ok(final_result);
+                }
+                Err(err) => {
+                    if DEBUG_OUTPUT {
+                        cprintln!("<cyan>Eval End</cyan>");
+                    }
+                    return Err(err);
+                }
+                _ => continue,
+            }
+        }
+        panic!("failed to evaluate");
+    }
 
     pub fn deep_evaluate(&mut self) -> Vec<(GenericFnResult, String)> {
         if DEBUG_OUTPUT {

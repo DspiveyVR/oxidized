@@ -228,9 +228,7 @@ impl DebuggerState for TBorrowState {
         debugger._evaluate()
     }
 
-    // TODO: need to assign the uhh oc whatever
-    fn handle_result(self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
-        todo!();
+    fn handle_result(mut self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
         match result {
             FnEnvelope::TCResult(result) => {
                 if DEBUG_OUTPUT {
@@ -244,7 +242,23 @@ impl DebuggerState for TBorrowState {
 
                 Ok(EvalReturn::FnResult(Ok(FnEnvelope::TCResult(result))))
             }
-            FnEnvelope::OCResult(ocfn_return) => todo!(),
+            FnEnvelope::OCResult(result) => {
+                if DEBUG_OUTPUT {
+                    cprintln!(
+                        "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
+                        result.clone()?.loans,
+                        result.clone()?.reborrow_exclusion_list,
+                        self
+                    );
+                }
+
+                if let None = self.oc_result {
+                    self.oc_result = Some(result);
+                    Ok(EvalReturn::DebuggerState(self))
+                } else {
+                    Ok(EvalReturn::FnResult(Ok(FnEnvelope::OCResult(result))))
+                }
+            }
         }
     }
 

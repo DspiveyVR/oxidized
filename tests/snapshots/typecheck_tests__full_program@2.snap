@@ -1,6 +1,6 @@
 ---
 source: tests/typecheck_tests.rs
-description: "Oxide:\n\n        letrgn<'x, 'y, 'z> {\n            let x: u32 = 5;\n            let y: &'x uniq u32 = &'x uniq x; \n            let z: &'y uniq &'x uniq u32 = &'y uniq y;\n            let w: &'z uniq &'y uniq &'x uniq u32 = &'z uniq z; ()\n        }\n        \nRust:\nfn main() {\n            let mut x: u32 = 5;\n            let mut y: &mut u32 = &mut x;\n            let mut z: &mut &mut u32 = &mut y;\n            let mut w: &mut &mut &mut u32 = &mut z;\n            ()\n        }"
+description: "(triple_ref)\n\nOxide:\n\n        letrgn<'x, 'y, 'z> {\n            let x: u32 = 5;\n            let y: &'x uniq u32 = &'x uniq x; \n            let z: &'y uniq &'x uniq u32 = &'y uniq y;\n            let w: &'z uniq &'y uniq &'x uniq u32 = &'z uniq z; ()\n        }\n        \nRust:\n\n        fn main() {\n            let mut x: u32 = 5;\n            let mut y: &mut u32 = &mut x;\n            let mut z: &mut &mut u32 = &mut y;\n            let mut w: &mut &mut &mut u32 = &mut z;\n            ()\n        }"
 ---
 Step 1: t_let
 ConcreteTyping { 
@@ -59,7 +59,7 @@ ConcreteTyping {
 	]
  }
 
-Step 6: t_let
+Step 6: _ownership_check
 ConcreteTyping { 
 	r: [
 		'x -> {  },
@@ -71,42 +71,39 @@ ConcreteTyping {
 	]
  }
 
-Step 7: t_let
+Step 7: o_safe_place
 ConcreteTyping { 
 	r: [
-		'x -> { unique x },
+		'x -> {  },
 		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
-		x := u32,
-		y := &'x unique u32
+		x := u32
 	]
  }
 
 Step 8: t_borrow
 ConcreteTyping { 
 	r: [
-		'x -> { unique x },
+		'x -> {  },
 		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
-		x := u32,
-		y := &'x unique u32
+		x := u32
 	]
  }
 
 Step 9: t_let
 ConcreteTyping { 
 	r: [
-		'x -> { unique x },
+		'x -> {  },
 		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
-		x := u32,
-		y := &'x unique u32
+		x := u32
 	]
  }
 
@@ -114,13 +111,12 @@ Step 10: t_let
 ConcreteTyping { 
 	r: [
 		'x -> { unique x },
-		'y -> { unique y },
+		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
 		x := u32,
-		y := &'x unique u32,
-		z := &'y unique &'x unique u32
+		y := &'x unique u32
 	]
  }
 
@@ -128,17 +124,68 @@ Step 11: t_borrow
 ConcreteTyping { 
 	r: [
 		'x -> { unique x },
-		'y -> { unique y },
+		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
 		x := u32,
-		y := &'x unique u32,
-		z := &'y unique &'x unique u32
+		y := &'x unique u32
 	]
  }
 
-Step 12: t_let
+Step 12: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 13: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 14: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 15: t_let
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 16: t_let
 ConcreteTyping { 
 	r: [
 		'x -> { unique x },
@@ -152,7 +199,77 @@ ConcreteTyping {
 	]
  }
 
-Step 13: t_constant
+Step 17: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> { unique y },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32,
+		z := &'y unique &'x unique u32
+	]
+ }
+
+Step 18: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> { unique y },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32,
+		z := &'y unique &'x unique u32
+	]
+ }
+
+Step 19: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> { unique y },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32,
+		z := &'y unique &'x unique u32
+	]
+ }
+
+Step 20: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> { unique y },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32,
+		z := &'y unique &'x unique u32
+	]
+ }
+
+Step 21: t_let
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> { unique y },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32,
+		z := &'y unique &'x unique u32
+	]
+ }
+
+Step 22: t_constant
 ConcreteTyping { 
 	r: [
 		'x -> { unique x },
@@ -167,7 +284,7 @@ ConcreteTyping {
 	]
  }
 
-Step 14: PREV
+Step 23: PREV
 ConcreteTyping { 
 	r: [
 		'x -> { unique x },
@@ -182,7 +299,7 @@ ConcreteTyping {
 	]
  }
 
-Step 15: END
+Step 24: END
 ConcreteTyping { 
 	r: [
 	]

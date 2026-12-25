@@ -1,6 +1,6 @@
 ---
 source: tests/typecheck_tests.rs
-description: "Oxide:\n\n        letrgn<'x, 'y> {\n            let x: u32 = 5;\n            let y: &'x shrd u32 = &'y shrd x; ()\n        }\n        \nRust:\nfn main() {\n            let mut x: u32 = 5;\n            let mut y: &u32 = &x;\n            ()\n        }"
+description: "(ref_rr)\n\nOxide:\n\n        letrgn<'x, 'y> {\n            let x: u32 = 5;\n            let y: &'x shrd u32 = &'y shrd x; ()\n        }\n        \nRust:\n\n        fn main() {\n            let mut x: u32 = 5;\n            let mut y: &u32 = &x;\n            ()\n        }"
 ---
 Step 1: t_let
 ConcreteTyping { 
@@ -54,7 +54,7 @@ ConcreteTyping {
 	]
  }
 
-Step 6: t_let
+Step 6: _ownership_check
 ConcreteTyping { 
 	r: [
 		'x -> {  },
@@ -65,7 +65,40 @@ ConcreteTyping {
 	]
  }
 
-Step 7: t_constant
+Step 7: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 8: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 9: t_let
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 10: t_constant
 ConcreteTyping { 
 	r: [
 		'x -> { shared x },
@@ -77,7 +110,7 @@ ConcreteTyping {
 	]
  }
 
-Step 8: PREV
+Step 11: PREV
 ConcreteTyping { 
 	r: [
 		'x -> { shared x },
@@ -89,7 +122,7 @@ ConcreteTyping {
 	]
  }
 
-Step 9: END
+Step 12: END
 ConcreteTyping { 
 	r: [
 	]

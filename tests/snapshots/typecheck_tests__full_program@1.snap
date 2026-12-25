@@ -1,6 +1,6 @@
 ---
 source: tests/typecheck_tests.rs
-description: "Oxide:\n\n        letrgn<'x, 'y> {\n            let x: u32 = 5;\n            let y: &'x uniq u32 = &'x uniq x; \n            let z: &'y uniq u32 = &'y uniq y; ()\n        }\n        \nRust:\nfn main() {\n            let mut x: u32 = 5;\n            let mut y: &mut u32 = &mut x;\n            let mut z: &mut u32 = &mut y;\n            ()\n        }"
+description: "(double_ref_bad)\n\nOxide:\n\n        letrgn<'x, 'y> {\n            let x: u32 = 5;\n            let y: &'x uniq u32 = &'x uniq x; \n            let z: &'y uniq u32 = &'y uniq y; ()\n        }\n        \nRust:\n\n        fn main() {\n            let mut x: u32 = 5;\n            let mut y: &mut u32 = &mut x;\n            let mut z: &mut u32 = &mut y;\n            ()\n        }"
 ---
 Step 1: t_let
 ConcreteTyping { 
@@ -54,7 +54,7 @@ ConcreteTyping {
 	]
  }
 
-Step 6: t_let
+Step 6: _ownership_check
 ConcreteTyping { 
 	r: [
 		'x -> {  },
@@ -65,21 +65,42 @@ ConcreteTyping {
 	]
  }
 
-Step 7: t_let
+Step 7: o_safe_place
 ConcreteTyping { 
 	r: [
-		'x -> { unique x },
+		'x -> {  },
 		'y -> {  }
 	]
  	𝜏: [
-		x := u32,
-		y := &'x unique u32
+		x := u32
 	]
  }
 
 Step 8: t_borrow
 ConcreteTyping { 
 	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 9: t_let
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 10: t_let
+ConcreteTyping { 
+	r: [
 		'x -> { unique x },
 		'y -> {  }
 	]
@@ -89,7 +110,55 @@ ConcreteTyping {
 	]
  }
 
-Step 9: END
+Step 11: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 12: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 13: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 14: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 15: END
 Expected &'y unique u32 found &'y unique y := &'x unique u32 
 
 

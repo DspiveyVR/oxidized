@@ -1,6 +1,6 @@
 ---
 source: tests/typecheck_tests.rs
-description: "Oxide:\n\n        letrgn<'x,  'y, 'z> {\n            let x: u32 = 5;\n            let y: &'x uniq u32 = &'x uniq x;\n            let z: &'y uniq u32 = y;\n            let w: &'z uniq &'x uniq u32 = &'z uniq y; ()\n        }\n        \nRust:\nfn main() {\n            let mut x: u32 = 5;\n            let mut y: &mut u32 = &mut x;\n            let mut z: &mut u32 = y;\n            let mut w: &mut &mut u32 = &mut y;\n            ()\n        }"
+description: "(move_ref_err)\n\nOxide:\n\n        letrgn<'x,  'y, 'z> {\n            let x: u32 = 5;\n            let y: &'x uniq u32 = &'x uniq x;\n            let z: &'y uniq u32 = y;\n            let w: &'z uniq &'x uniq u32 = &'z uniq y; ()\n        }\n        \nRust:\n\n        fn main() {\n            let mut x: u32 = 5;\n            let mut y: &mut u32 = &mut x;\n            let mut z: &mut u32 = y;\n            let mut w: &mut &mut u32 = &mut y;\n            ()\n        }"
 ---
 Step 1: t_let
 ConcreteTyping { 
@@ -59,7 +59,7 @@ ConcreteTyping {
 	]
  }
 
-Step 6: t_let
+Step 6: _ownership_check
 ConcreteTyping { 
 	r: [
 		'x -> {  },
@@ -71,35 +71,45 @@ ConcreteTyping {
 	]
  }
 
-Step 7: t_let
+Step 7: o_safe_place
 ConcreteTyping { 
 	r: [
-		'x -> { unique x },
+		'x -> {  },
 		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
-		x := u32,
-		y := &'x unique u32
+		x := u32
 	]
  }
 
-Step 8: t_move
+Step 8: t_borrow
 ConcreteTyping { 
 	r: [
-		'x -> { unique x },
+		'x -> {  },
 		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
-		x := u32,
-		y := &'x unique u32
+		x := u32
 	]
  }
 
 Step 9: t_let
 ConcreteTyping { 
 	r: [
+		'x -> {  },
+		'y -> {  },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 10: t_let
+ConcreteTyping { 
+	r: [
 		'x -> { unique x },
 		'y -> {  },
 		'z -> {  }
@@ -110,7 +120,33 @@ ConcreteTyping {
 	]
  }
 
-Step 10: t_let
+Step 11: t_move
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 12: t_let
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 13: t_let
 ConcreteTyping { 
 	r: [
 		'x -> {  },
@@ -124,7 +160,7 @@ ConcreteTyping {
 	]
  }
 
-Step 11: t_borrow
+Step 14: t_borrow
 ConcreteTyping { 
 	r: [
 		'x -> {  },
@@ -138,7 +174,49 @@ ConcreteTyping {
 	]
  }
 
-Step 12: END
+Step 15: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> { unique x },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		(y := &'x unique u32)†,
+		z := &'y unique u32
+	]
+ }
+
+Step 16: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> { unique x },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		(y := &'x unique u32)†,
+		z := &'y unique u32
+	]
+ }
+
+Step 17: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> { unique x },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		(y := &'x unique u32)†,
+		z := &'y unique u32
+	]
+ }
+
+Step 18: END
 Use of moved value with type: (y := &'x unique u32)†
 
 

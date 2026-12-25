@@ -1,6 +1,6 @@
 ---
 source: tests/typecheck_tests.rs
-description: "Oxide:\n\n        letrgn<'x,  'y, 'z> {\n            let x: u32 = 5;\n            let y: &'x shrd u32 = &'x shrd x;\n            let z: &'y shrd u32 = y;\n            let w: &'z shrd &'x shrd u32 = &'z shrd y; ()\n        }\n        \nRust:\nfn main() {\n            let mut x: u32 = 5;\n            let mut y: &u32 = &x;\n            let mut z: &u32 = y;\n            let mut w: &&u32 = &y;\n            ()\n        }"
+description: "(copy_ref_usage)\n\nOxide:\n\n        letrgn<'x,  'y, 'z> {\n            let x: u32 = 5;\n            let y: &'x shrd u32 = &'x shrd x;\n            let z: &'y shrd u32 = y;\n            let w: &'z shrd &'x shrd u32 = &'z shrd y; ()\n        }\n        \nRust:\n\n        fn main() {\n            let mut x: u32 = 5;\n            let mut y: &u32 = &x;\n            let mut z: &u32 = y;\n            let mut w: &&u32 = &y;\n            ()\n        }"
 ---
 Step 1: t_let
 ConcreteTyping { 
@@ -59,7 +59,7 @@ ConcreteTyping {
 	]
  }
 
-Step 6: t_let
+Step 6: _ownership_check
 ConcreteTyping { 
 	r: [
 		'x -> {  },
@@ -71,42 +71,39 @@ ConcreteTyping {
 	]
  }
 
-Step 7: t_let
+Step 7: o_safe_place
 ConcreteTyping { 
 	r: [
-		'x -> { shared x },
+		'x -> {  },
 		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
-		x := u32,
-		y := &'x shared u32
+		x := u32
 	]
  }
 
-Step 8: t_copy
+Step 8: t_borrow
 ConcreteTyping { 
 	r: [
-		'x -> { shared x },
+		'x -> {  },
 		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
-		x := u32,
-		y := &'x shared u32
+		x := u32
 	]
  }
 
 Step 9: t_let
 ConcreteTyping { 
 	r: [
-		'x -> { shared x },
+		'x -> {  },
 		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
-		x := u32,
-		y := &'x shared u32
+		x := u32
 	]
  }
 
@@ -114,27 +111,25 @@ Step 10: t_let
 ConcreteTyping { 
 	r: [
 		'x -> { shared x },
-		'y -> { shared x },
+		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
 		x := u32,
-		y := &'x shared u32,
-		z := &'y shared u32
+		y := &'x shared u32
 	]
  }
 
-Step 11: t_borrow
+Step 11: t_copy
 ConcreteTyping { 
 	r: [
 		'x -> { shared x },
-		'y -> { shared x },
+		'y -> {  },
 		'z -> {  }
 	]
  	𝜏: [
 		x := u32,
-		y := &'x shared u32,
-		z := &'y shared u32
+		y := &'x shared u32
 	]
  }
 
@@ -142,6 +137,19 @@ Step 12: t_let
 ConcreteTyping { 
 	r: [
 		'x -> { shared x },
+		'y -> {  },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32
+	]
+ }
+
+Step 13: t_let
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
 		'y -> { shared x },
 		'z -> {  }
 	]
@@ -152,7 +160,77 @@ ConcreteTyping {
 	]
  }
 
-Step 13: t_constant
+Step 14: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> { shared x },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32,
+		z := &'y shared u32
+	]
+ }
+
+Step 15: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> { shared x },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32,
+		z := &'y shared u32
+	]
+ }
+
+Step 16: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> { shared x },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32,
+		z := &'y shared u32
+	]
+ }
+
+Step 17: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> { shared x },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32,
+		z := &'y shared u32
+	]
+ }
+
+Step 18: t_let
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> { shared x },
+		'z -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32,
+		z := &'y shared u32
+	]
+ }
+
+Step 19: t_constant
 ConcreteTyping { 
 	r: [
 		'x -> { shared x },
@@ -167,7 +245,7 @@ ConcreteTyping {
 	]
  }
 
-Step 14: PREV
+Step 20: PREV
 ConcreteTyping { 
 	r: [
 		'x -> { shared x },
@@ -182,7 +260,7 @@ ConcreteTyping {
 	]
  }
 
-Step 15: END
+Step 21: END
 ConcreteTyping { 
 	r: [
 	]

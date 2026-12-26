@@ -8,8 +8,6 @@ tuples are the only thing that need to add any types to the cont typing (for now
 added to the cont typing unless they are returning into an element of a tuple.  so in a seq statement e1; e2, the return type of
 e1 only matters to e2 insofar as it affects the output typing gamma1, but the e1 return type is not added to the cont typing.
 
-helper fns
-
 FIXME:
 there's a little more to the regions() metafunction than just accessing the regions.  this will be important for getting the regions
 in the cont typing.  probably can forget about it for now.
@@ -19,7 +17,8 @@ After working on the OC part of the debugger I want to work on refactoring my ty
 "Unexpected match" panics. Similarly for the panic on the ocsafeplace but if that's the only one then it might not be worth the refactor.
 
 TODO:
-Some of the TC rules/TCState methods probably need handling for the OC state stuff. Right now I think those match arms use the todo macro.
+I think add expression printing for debugger states. Will make it easier to debug.
+Add some type annotations in the code at some point.
 
 */
 
@@ -126,25 +125,13 @@ impl Expression {
 
             // Actually jk i think it is supposed to be possible cause of the excl list. Idk still some of these deref cases need fixing.
             if typ.copyable() {
-                let _ = stack_typing.ownership_check(
-                    &continuation_typing,
-                    place_expression,
-                    OwnershipQualifier::Shrd,
-                )?;
-
-                Expression::t_copy(typ, stack_typing, continuation_typing)
+                Expression::t_copy(typ, stack_typing, continuation_typing, place_expression)
             } else {
                 match stack_typing
                     .flat_compute_type(place_expression.clone(), OwnershipQualifier::Uniq)
                 {
                     Ok(typ) => {
-                        let _ = stack_typing.ownership_check(
-                            &continuation_typing,
-                            place_expression,
-                            OwnershipQualifier::Uniq,
-                        )?;
-
-                        Expression::t_move(typ, stack_typing, continuation_typing)
+                        Expression::t_move(typ, stack_typing, continuation_typing, place_expression)
                     }
                     Err(err) => Err(err),
                 }
@@ -153,13 +140,7 @@ impl Expression {
             match stack_typing.flat_compute_type(place_expression.clone(), OwnershipQualifier::Uniq)
             {
                 Ok(typ) => {
-                    let _ = stack_typing.ownership_check(
-                        &continuation_typing,
-                        place_expression,
-                        OwnershipQualifier::Uniq,
-                    )?;
-
-                    Expression::t_move(typ, stack_typing, continuation_typing)
+                    Expression::t_move(typ, stack_typing, continuation_typing, place_expression)
                 }
                 Err(err) => Err(err),
             }
@@ -170,13 +151,19 @@ impl Expression {
         typ: Type,
         stack_typing: ConcreteTyping,
         continuation_typing: ConcreteTyping,
+        place_expression: PlaceExpression,
     ) -> StepResult {
-        let st_clone = stack_typing.clone();
-        let ct_clone = continuation_typing.clone();
-        TExprState::new_obj(
+        let st_clone1 = stack_typing.clone();
+        let st_clone2 = stack_typing.clone();
+        let ct_clone1 = continuation_typing.clone();
+        let ct_clone2 = continuation_typing.clone();
+        TCheckOState::new_obj(
             move || {
-                let mut stack_typing = st_clone;
-                let continuation_typing = ct_clone;
+                st_clone1.ownership_check(&ct_clone1, place_expression, OwnershipQualifier::Uniq)
+            },
+            move |_| {
+                let mut stack_typing = st_clone2;
+                let continuation_typing = ct_clone2;
                 let typ = err_if_dead(typ)?;
                 let mut return_type = typ.clone();
                 return_type.variable = None;
@@ -198,13 +185,23 @@ impl Expression {
         typ: Type,
         stack_typing: ConcreteTyping,
         continuation_typing: ConcreteTyping,
+        place_expression: PlaceExpression,
     ) -> StepResult {
-        let st_clone = stack_typing.clone();
-        let ct_clone = continuation_typing.clone();
-        TExprState::new_obj(
+        let st_clone1 = stack_typing.clone();
+        let st_clone2 = stack_typing.clone();
+        let ct_clone1 = continuation_typing.clone();
+        let ct_clone2 = continuation_typing.clone();
+        TCheckOState::new_obj(
             move || {
-                let stack_typing = st_clone;
-                let continuation_typing = ct_clone;
+                st_clone1.ownership_check(
+                    &ct_clone1,
+                    place_expression,
+                    OwnershipQualifier::Shrd,
+                )
+            },
+            move |_| {
+                let stack_typing = st_clone2;
+                let continuation_typing = ct_clone2;
                 let typ = err_if_dead(typ)?;
                 let mut return_type = typ.clone();
                 return_type.variable = None;
@@ -239,7 +236,7 @@ impl Expression {
         let pe_clone = place_expression.clone();
         let ref_clone = ref_annotation.clone();
 
-        TBorrowState::new_obj(
+        TCheckOState::new_obj(
             move || {
                 let stack_typing = st_clone1;
                 let continuation_typing = ct_clone1;
@@ -291,6 +288,7 @@ impl Expression {
                 stack_typing: stack_typing.clone(),
                 continuation_typing,
             },
+            "t_borrow".to_string(),
         )
     }
 
@@ -403,6 +401,7 @@ impl Expression {
                         RegionRewriteMode::Equals,
                     )?;
 
+                    // FIXME: should be a check_fn like the CheckO states. assign can still be separate state.
                     if let Err(err) = gamma1_prime.o_safe_place(
                         &ct_clone2,
                         place,

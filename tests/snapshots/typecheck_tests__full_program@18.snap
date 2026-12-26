@@ -122,7 +122,7 @@ ConcreteTyping {
 	]
  }
 
-Step 12: t_seq
+Step 12: _ownership_check
 ConcreteTyping { 
 	r: [
 		'x -> { unique x },
@@ -134,21 +134,45 @@ ConcreteTyping {
 	]
  }
 
-Step 13: t_seq
+Step 13: o_safe_place
 ConcreteTyping { 
 	r: [
-		'x -> {  },
+		'x -> { unique x },
 		'y -> {  }
 	]
  	𝜏: [
 		x := u32,
-		(y := &'x unique u32)†
+		y := &'x unique u32
 	]
  }
 
 Step 14: t_move
 ConcreteTyping { 
 	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 15: t_seq
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x unique u32
+	]
+ }
+
+Step 16: t_seq
+ConcreteTyping { 
+	r: [
 		'x -> {  },
 		'y -> {  }
 	]
@@ -158,7 +182,55 @@ ConcreteTyping {
 	]
  }
 
-Step 15: END
+Step 17: t_move
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		(y := &'x unique u32)†
+	]
+ }
+
+Step 18: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		(y := &'x unique u32)†
+	]
+ }
+
+Step 19: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		(y := &'x unique u32)†
+	]
+ }
+
+Step 20: t_move
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		(y := &'x unique u32)†
+	]
+ }
+
+Step 21: END
 Use of moved value with type: (y := &'x unique u32)†
 
 

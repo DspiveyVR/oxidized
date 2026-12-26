@@ -28,11 +28,12 @@ pub struct TExprState {
     method_name: String,
 }
 
-pub struct TBorrowState {
+pub struct TCheckOState {
     check_fn: Option<Box<OC0ParamFn>>,
     oc_result: Option<OCResult>,
     e_fn: Option<Box<TCLoanParamFn>>,
     env_state: TCEnvStateCapture,
+    method_name: String,
 }
 
 pub struct TLetrgnState {
@@ -140,7 +141,7 @@ impl TExprState {
     }
 }
 
-impl DebuggerState for TBorrowState {
+impl DebuggerState for TCheckOState {
     fn step_into(mut self: Box<Self>) -> StepResult {
         if let Some(_) = self.oc_result {
             return self.step_over();
@@ -267,15 +268,15 @@ impl DebuggerState for TBorrowState {
     }
 
     fn get_state_name(&self) -> String {
-        "Borrow".to_string()
+        "CheckO".to_string()
     }
 
     fn get_method_name(&self) -> String {
-        "t_borrow".to_string()
+        self.method_name.clone()
     }
 }
 
-impl TBorrowState {
+impl TCheckOState {
     pub fn new_obj<
         OC0ParamFn: FnOnce() -> StepResult + 'static,
         TCLoanParamFn: FnOnce(VecSet<Loan>) -> StepResult + 'static,
@@ -283,6 +284,7 @@ impl TBorrowState {
         check_fn: OC0ParamFn,
         e_fn: TCLoanParamFn,
         env_state: TCEnvStateCapture,
+        method_name: String,
     ) -> StepResult {
         Ok(StepEnvelope {
             yielded_state: None,
@@ -291,6 +293,7 @@ impl TBorrowState {
                 e_fn: Some(Box::new(e_fn)),
                 env_state,
                 oc_result: None,
+                method_name,
             })),
         })
     }

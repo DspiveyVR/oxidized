@@ -1,6 +1,6 @@
 ---
 source: tests/typecheck_tests.rs
-description: "Oxide:\n\n        letrgn<'x, 'y> {\n            let x: u32 = 5;\n            let a: &'x uniq u32 = &'x uniq x;\n            let b: &'y uniq &'x uniq u32 = &'y uniq a;\n            a\n        }\n        \nRust:\nfn main() {\n            let mut x: u32 = 5;\n            let mut a: &mut u32 = &mut x;\n            let mut b: &mut &mut u32 = &mut a;\n            a;\n        }"
+description: "(move_inner_ref)\n\nOxide:\n\n        letrgn<'x, 'y> {\n            let x: u32 = 5;\n            let a: &'x uniq u32 = &'x uniq x;\n            let b: &'y uniq &'x uniq u32 = &'y uniq a;\n            a\n        }\n        \nRust:\n\n        fn main() {\n            let mut x: u32 = 5;\n            let mut a: &mut u32 = &mut x;\n            let mut b: &mut &mut u32 = &mut a;\n            a;\n        }"
 ---
 Step 1: t_let
 ConcreteTyping { 
@@ -54,7 +54,7 @@ ConcreteTyping {
 	]
  }
 
-Step 6: t_let
+Step 6: _ownership_check
 ConcreteTyping { 
 	r: [
 		'x -> {  },
@@ -65,31 +65,40 @@ ConcreteTyping {
 	]
  }
 
-Step 7: t_let
+Step 7: o_safe_place
 ConcreteTyping { 
 	r: [
-		'x -> { unique x },
+		'x -> {  },
 		'y -> {  }
 	]
  	𝜏: [
-		x := u32,
-		a := &'x unique u32
+		x := u32
 	]
  }
 
 Step 8: t_borrow
 ConcreteTyping { 
 	r: [
-		'x -> { unique x },
+		'x -> {  },
 		'y -> {  }
 	]
  	𝜏: [
-		x := u32,
-		a := &'x unique u32
+		x := u32
 	]
  }
 
 Step 9: t_let
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 10: t_let
 ConcreteTyping { 
 	r: [
 		'x -> { unique x },
@@ -101,7 +110,106 @@ ConcreteTyping {
 	]
  }
 
-Step 10: END
+Step 11: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32
+	]
+ }
+
+Step 12: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32
+	]
+ }
+
+Step 13: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32
+	]
+ }
+
+Step 14: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32
+	]
+ }
+
+Step 15: t_let
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32
+	]
+ }
+
+Step 16: t_move
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> { unique a }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32,
+		b := &'y unique &'x unique u32
+	]
+ }
+
+Step 17: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> { unique a }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32,
+		b := &'y unique &'x unique u32
+	]
+ }
+
+Step 18: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> { unique a }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32,
+		b := &'y unique &'x unique u32
+	]
+ }
+
+Step 19: END
 Cannot use a uniquely while a unique reference to a exists
 
 

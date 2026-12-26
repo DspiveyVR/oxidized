@@ -78,6 +78,25 @@ pub enum StateCapture {
     TCEnvStateCapture(TCEnvStateCapture),
 }
 
+/*
+TODO:
+
+remember to fix these after implementing debugger stuff:
+
+rejected:
+  tests/typecheck_tests.rs (full_program@30.snap)
+  tests/typecheck_tests.rs (full_program@37.snap)
+  tests/typecheck_tests.rs (full_program@38.snap)
+  tests/typecheck_tests.rs (full_program@39.snap)
+skipped:
+  tests/typecheck_tests.rs (full_program@40.snap)
+  tests/typecheck_tests.rs (full_program@41.snap)
+
+
+*/
+
+// TODO: Figure out if these states can be made more generic for different rules I implement in the future.
+// Right now they're hard to implement and use a lot of code. Could I make some kind of factory?
 pub trait DebuggerState: Display {
     fn step_into(self: Box<Self>) -> StepResult;
 

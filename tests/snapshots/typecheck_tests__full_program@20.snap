@@ -130,7 +130,7 @@ ConcreteTyping {
 	]
  }
 
-Step 13: t_seq
+Step 13: _ownership_check
 ConcreteTyping { 
 	r: [
 		'x -> { shared x },
@@ -142,7 +142,7 @@ ConcreteTyping {
 	]
  }
 
-Step 14: t_seq
+Step 14: o_safe_place
 ConcreteTyping { 
 	r: [
 		'x -> { shared x },
@@ -178,7 +178,7 @@ ConcreteTyping {
 	]
  }
 
-Step 17: t_constant
+Step 17: t_seq
 ConcreteTyping { 
 	r: [
 		'x -> { shared x },
@@ -190,7 +190,79 @@ ConcreteTyping {
 	]
  }
 
-Step 18: t_seq
+Step 18: t_copy
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32
+	]
+ }
+
+Step 19: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32
+	]
+ }
+
+Step 20: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32
+	]
+ }
+
+Step 21: t_copy
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32
+	]
+ }
+
+Step 22: t_seq
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32
+	]
+ }
+
+Step 23: t_constant
+ConcreteTyping { 
+	r: [
+		'x -> { shared x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		y := &'x shared u32
+	]
+ }
+
+Step 24: t_seq
 ConcreteTyping { 
 	r: [
 	]
@@ -198,7 +270,7 @@ ConcreteTyping {
 	]
  }
 
-Step 19: t_constant
+Step 25: t_constant
 ConcreteTyping { 
 	r: [
 	]
@@ -206,7 +278,7 @@ ConcreteTyping {
 	]
  }
 
-Step 20: PREV
+Step 26: PREV
 ConcreteTyping { 
 	r: [
 	]
@@ -214,7 +286,7 @@ ConcreteTyping {
 	]
  }
 
-Step 21: END
+Step 27: END
 ConcreteTyping { 
 	r: [
 	]

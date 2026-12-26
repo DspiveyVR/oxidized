@@ -18,7 +18,7 @@ impl Display for TExprState {
     }
 }
 
-impl Display for TBorrowState {
+impl Display for TCheckOState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if let StateCapture::TCEnvStateCapture(env) = self.get_state_capture() {
             write!(

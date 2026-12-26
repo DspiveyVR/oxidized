@@ -95,6 +95,18 @@ skipped:
 
 */
 
+/*
+
+Create trait for TC/OC functions (name pending). States hold a vec of objects of this trait. 
+Will need an enum type like GenericFnResult but for parameters. The struct for this function trait will hold the parameter object
+and the function itself.
+
+I think the step logic can be made more generic, where the order of the functions in the vec determines the order of execution, and
+they contain an enum or bool to determine lazy or eager evaluation. The result of each function (other than the last) must be stored
+in the state and passed to the next function in the vec after it finishes executing.
+
+*/
+
 // TODO: Figure out if these states can be made more generic for different rules I implement in the future.
 // Right now they're hard to implement and use a lot of code. Could I make some kind of factory?
 pub trait DebuggerState: Display {

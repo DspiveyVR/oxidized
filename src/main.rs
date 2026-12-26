@@ -13,12 +13,13 @@ fn main() {
 
         letrgn<'x, 'y> {
             let x: u32 = 5;
-            let y: &'x uniq u32 = &'x uniq x;
-            let z: &'y uniq u32 = &'y uniq *y;
-            z
+            let a: &'x uniq u32 = &'x uniq x;
+            let b: &'y uniq &'x uniq u32 = &'y uniq a;
+            a
         }
 
     ";
+
     let ast = oxidized::parser::ExprParser::new().parse(program).unwrap();
     println!("{}", ast);
 

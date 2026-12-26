@@ -120,10 +120,11 @@ impl Expression {
             stack_typing.flat_compute_type(place_expression.clone(), OwnershipQualifier::Shrd)
         {
             // DISCREPANCY:
-            // (This may be because of the new_excl_list reference originally being the excl list param in step 2 of o_deref but we'll see. If so, this note is invalid.)
             // Rust allows copying from under a unique reference. I can't figure out if this is supposed to be allowed or not
             // in Oxide so I will assume it's not allowed. Not sure how it would work within Oxide's rules. Maybe it is impossible with the
             // standard typing rules but Rust allows it through some implicit shenanigans.
+
+            // Actually jk i think it is supposed to be possible cause of the excl list. Idk still some of these deref cases need fixing.
             if typ.copyable() {
                 let _ = stack_typing.ownership_check(
                     &continuation_typing,

@@ -1054,3 +1054,25 @@ pub fn deref2x_shrd() -> TestProgram {
         program_name: "deref2x_shrd",
     }
 }
+
+#[fixture]
+pub fn shared_error() -> TestProgram {
+    TestProgram {
+        oxide: "
+        letrgn<'x, 'y> {
+            let x: u32 = 5;
+            let a: &'x uniq u32 = &'x uniq x;
+            let b: &'y shrd u32 = &'y shrd x;
+            a
+        }
+        ",
+        rust: "
+        fn main() {
+            let mut x: u32 = 5;
+            let mut a: &mut u32 = &mut x;
+            let mut b: &u32 = &a;
+            a;
+        }",
+        program_name: "shared_error",
+    }
+}

@@ -1,0 +1,153 @@
+---
+source: tests/typecheck_tests.rs
+description: "(shared_error)\n\nOxide:\n\n        letrgn<'x, 'y> {\n            let x: u32 = 5;\n            let a: &'x uniq u32 = &'x uniq x;\n            let b: &'y shrd u32 = &'y shrd x;\n            a\n        }\n        \nRust:\n\n        fn main() {\n            let mut x: u32 = 5;\n            let mut a: &mut u32 = &mut x;\n            let mut b: &u32 = &a;\n            a;\n        }"
+---
+Step 1: t_let
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+	]
+ }
+
+Step 2: t_constant
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+	]
+ }
+
+Step 3: t_let
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+	]
+ }
+
+Step 4: t_let
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 5: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 6: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 7: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 8: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 9: t_let
+ConcreteTyping { 
+	r: [
+		'x -> {  },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32
+	]
+ }
+
+Step 10: t_let
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32
+	]
+ }
+
+Step 11: t_borrow
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32
+	]
+ }
+
+Step 12: _ownership_check
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32
+	]
+ }
+
+Step 13: o_safe_place
+ConcreteTyping { 
+	r: [
+		'x -> { unique x },
+		'y -> {  }
+	]
+ 	𝜏: [
+		x := u32,
+		a := &'x unique u32
+	]
+ }
+
+Step 14: END
+Cannot use x sharedly while a unique reference to x exists
+
+
+Rust compiles

@@ -8,7 +8,7 @@ use oxidized::debugging::debugger::*;
 use oxidized::static_analysis::data_structures::ConcreteTyping;
 use oxidized::testlib::oxide_programs;
 
-fn unwrap_state(result: StepResult) -> Box<dyn DebuggerState> {
+fn unwrap_state(result: StepResult) -> Box<dyn DebuggerStateOld> {
     match result {
         Ok(result) => match result.return_val {
             EvalReturn::FnResult(_) => todo!(),
@@ -86,11 +86,11 @@ fn full_program(#[case] program: TestProgram, #[case] n: u32) {
                         r.1,
                         match &r.0 {
                             Ok(val) => format!("{}", match val {
-                                FnEnvelope::TCResult(res) => match res {
+                                FnResultEnvelope::TCResult(res) => match res {
                                     Ok(val) => format!("{}", val.0),
                                     Err(err) => format!("{}", err),
                                 },
-                                FnEnvelope::OCResult(res) => match res {
+                                FnResultEnvelope::OCResult(res) => match res {
                                     Ok(val) => format!("loans: {},\nexcl: {}", val.loans, val.reborrow_exclusion_list),
                                     Err(err) => format!("{}", err),
                                 },

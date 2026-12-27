@@ -4,7 +4,7 @@
 // use oxidized::static_analysis::data_structures::ConcreteTyping;
 
 use oxidized::{
-    debugging::debugger::{Debugger, DebuggerState, StepResult},
+    debugging::debugger::{Debugger, DebuggerStateOld, StepResult},
     static_analysis::data_structures::ConcreteTyping,
 };
 
@@ -33,7 +33,7 @@ fn main() {
     }
 }
 
-fn unwrap_state(result: StepResult) -> Box<dyn DebuggerState> {
+fn unwrap_state(result: StepResult) -> Box<dyn DebuggerStateOld> {
     let env = result.unwrap();
     match env.return_val {
         oxidized::debugging::debugger::EvalReturn::DebuggerState(state) => state,

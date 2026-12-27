@@ -19,28 +19,30 @@ pub const DEBUG_OUTPUT: bool = true;
 pub const PRINT_STACK: bool = false;
 
 #[derive(Clone)]
-pub enum FnEnvelope {
+pub enum FnResultEnvelope {
     TCResult(TCFnResult),
     OCResult(OCResult),
 }
 
-pub type GenericFnResult = Result<FnEnvelope, OxidizedError>;
+pub type GenericFnResult = Result<FnResultEnvelope, OxidizedError>;
 
 pub enum EvalReturn {
     FnResult(GenericFnResult),
-    DebuggerState(Box<dyn DebuggerState>),
+    DebuggerState(Box<dyn DebuggerStateOld>),
 }
 
 impl EvalReturn {
     pub fn new_tcfn_result(stack_typing: ConcreteTyping, typ: Type) -> Self {
-        EvalReturn::FnResult(Ok(FnEnvelope::TCResult(Ok((stack_typing, typ)))))
+        EvalReturn::FnResult(Ok(FnResultEnvelope::TCResult(Ok((stack_typing, typ)))))
     }
 
     pub fn new_ocfn_result(loans: VecSet<Loan>, reborrow_exclusion_list: VecSet<Place>) -> Self {
-        EvalReturn::FnResult(Ok(FnEnvelope::OCResult(Ok(super::oc_state::OCFnReturn {
-            loans,
-            reborrow_exclusion_list,
-        }))))
+        EvalReturn::FnResult(Ok(FnResultEnvelope::OCResult(Ok(
+            super::oc_state::OCFnReturn {
+                loans,
+                reborrow_exclusion_list,
+            },
+        ))))
     }
 
     // pub fn new_debugger_state(state: Box<dyn DebuggerState>) {
@@ -49,7 +51,7 @@ impl EvalReturn {
 }
 
 pub struct StepEnvelope {
-    pub yielded_state: Option<Box<dyn DebuggerState>>, // Returns ownership to the caller. Functions stored in the state are consumed with .take() so that ownership of the state can be transferred again.
+    pub yielded_state: Option<Box<dyn DebuggerStateOld>>, // Returns ownership to the caller. Functions stored in the state are consumed with .take() so that ownership of the state can be transferred again.
     pub return_val: EvalReturn,                        // Result of TC/OC function.
 }
 
@@ -97,7 +99,7 @@ skipped:
 
 /*
 
-Create trait for TC/OC functions (name pending). States hold a vec of objects of this trait. 
+Create trait for TC/OC functions (name pending). States hold a vec of objects of this trait.
 Will need an enum type like GenericFnResult but for parameters. The struct for this function trait will hold the parameter object
 and the function itself.
 
@@ -107,9 +109,89 @@ in the state and passed to the next function in the vec after it finishes execut
 
 */
 
+// NEW STUFF
+
+pub enum ParameterEnvelope {
+    TCLoanParamList(TCLoanParamList),
+}
+
+pub struct TCLoanParamList {
+    loans: VecSet<Loan>,
+}
+
+pub enum StepFunctionEnvelope {
+    StepFunction(Box<dyn StepFunction>),
+    EvalHookedStepFunction(Box<dyn EvalHookedStepFunction>),
+}
+
+// TODO: these function types will contain a field that holds the eval hook.
+pub trait EvalHookedStepFunction : StepFunction {
+    fn get_eval_hook(self: Box<Self>) -> Box<dyn EvalHook>;
+}
+
+pub trait StepFunction {
+    fn run(self: Box<Self>, params: ParameterEnvelope) -> StepResult;
+    fn is_eagerly_evaluated(&self) -> bool;
+    fn evaluate(self: Box<Self>) -> GenericFnResult;
+}
+
+pub trait EvalHook {
+    fn run(self: Box<Self>, params: ParameterEnvelope) -> StepResult;
+}
+
+struct TCLoanParamFn {
+    function: Box<dyn FnOnce(VecSet<Loan>) -> StepResult>,
+    is_eagerly_evaluated: bool,
+}
+
+impl StepFunction for StepFunctionEnvelope {
+    fn run(self: Box<Self>, params: ParameterEnvelope) -> StepResult {
+        todo!()
+    }
+
+    fn is_eagerly_evaluated(&self) -> bool {
+        todo!()
+    }
+
+    fn evaluate(self: Box<Self>) -> GenericFnResult {
+        todo!()
+    }
+}
+
+impl StepFunction for TCLoanParamFn {
+    fn run(self: Box<Self>, params: ParameterEnvelope) -> StepResult {
+        todo!()
+    }
+
+    fn is_eagerly_evaluated(&self) -> bool {
+        todo!()
+    }
+
+    fn evaluate(self: Box<Self>) -> GenericFnResult {
+        todo!()
+    }
+}
+
+pub struct DebuggerState {
+    functions: Vec<Box<>>
+}
+
+/*
+    Not really sure if this will make things easier or harder in the future. some of the step_into, over, and eval methods
+    have custom logic for different states, so can I make the state logic unified and have the differences be in the function trait objects?
+    I think in this case I would need different hook types for those different scenarios. Not sure if what I'm trying to do is feasible
+    or practical.
+
+
+    OCState step_into might require a hook that takes in the OC function as a parameter. OCDeref needs an eval hook for the step over.
+    OCDeref needs a step into hook for the iterator logic.
+*/
+
+// END NEW STUFF
+
 // TODO: Figure out if these states can be made more generic for different rules I implement in the future.
 // Right now they're hard to implement and use a lot of code. Could I make some kind of factory?
-pub trait DebuggerState: Display {
+pub trait DebuggerStateOld: Display {
     fn step_into(self: Box<Self>) -> StepResult;
 
     fn step_over(self: Box<Self>) -> StepResult;
@@ -118,7 +200,10 @@ pub trait DebuggerState: Display {
 
     // If a step method on a state returns a result, the state machine will call this method on the next
     // state on the stack so it can assign its result properties and/or call other functions like gc_fn.
-    fn handle_result(self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError>;
+    fn handle_result(
+        self: Box<Self>,
+        result: FnResultEnvelope,
+    ) -> Result<EvalReturn, OxidizedError>;
 
     fn get_state_capture(&self) -> StateCapture;
 
@@ -128,7 +213,7 @@ pub trait DebuggerState: Display {
 }
 
 pub struct Debugger {
-    states: Vec<Box<dyn DebuggerState>>,
+    states: Vec<Box<dyn DebuggerStateOld>>,
     si_count: u32,
     so_count: u32,
 }
@@ -142,7 +227,7 @@ impl Debugger {
         println!("----------------------");
     }
 
-    fn push_state(&mut self, state: Box<dyn DebuggerState>) {
+    fn push_state(&mut self, state: Box<dyn DebuggerStateOld>) {
         self.states.push(state);
         if DEBUG_OUTPUT {
             cprintln!(
@@ -159,7 +244,7 @@ impl Debugger {
         }
     }
 
-    fn pop_state(&mut self) -> Option<Box<dyn DebuggerState>> {
+    fn pop_state(&mut self) -> Option<Box<dyn DebuggerStateOld>> {
         let state = self.states.pop();
         if DEBUG_OUTPUT {
             cprintln!(
@@ -181,7 +266,7 @@ impl Debugger {
         state
     }
 
-    pub fn new(state: Box<dyn DebuggerState>) -> Self {
+    pub fn new(state: Box<dyn DebuggerStateOld>) -> Self {
         Self {
             states: vec![state],
             si_count: 0,
@@ -200,10 +285,10 @@ impl Debugger {
                         cprintln!("<cyan>Eval End</cyan>");
                     }
                     match final_result {
-                        FnEnvelope::TCResult(final_result) => {
+                        FnResultEnvelope::TCResult(final_result) => {
                             println!("[[final_result]]:\n{}\n[[prev_result]]:", final_result?.0);
                         }
-                        FnEnvelope::OCResult(final_result) => {
+                        FnResultEnvelope::OCResult(final_result) => {
                             let val = final_result?;
 
                             println!(
@@ -262,7 +347,7 @@ impl Debugger {
                         match env_state {
                             StateCapture::TCEnvStateCapture(state_capture) => {
                                 results.push((
-                                    Ok(FnEnvelope::TCResult(Ok((
+                                    Ok(FnResultEnvelope::TCResult(Ok((
                                         state_capture.stack_typing,
                                         get_unit(),
                                     )))),
@@ -271,7 +356,7 @@ impl Debugger {
                             }
                             StateCapture::OSafePlaceStateCapture(state_capture) => {
                                 results.push((
-                                    Ok(FnEnvelope::TCResult(Ok((
+                                    Ok(FnResultEnvelope::TCResult(Ok((
                                         state_capture.stack_typing,
                                         get_unit(),
                                     )))),
@@ -280,7 +365,7 @@ impl Debugger {
                             }
                             StateCapture::ODerefStateCapture(state_capture) => {
                                 results.push((
-                                    Ok(FnEnvelope::TCResult(Ok((
+                                    Ok(FnResultEnvelope::TCResult(Ok((
                                         state_capture.stack_typing,
                                         get_unit(),
                                     )))),
@@ -345,7 +430,9 @@ impl Debugger {
         }
     }
 
-    pub fn step_into(&mut self) -> Result<(Option<FnEnvelope>, Option<FnEnvelope>), OxidizedError> {
+    pub fn step_into(
+        &mut self,
+    ) -> Result<(Option<FnResultEnvelope>, Option<FnResultEnvelope>), OxidizedError> {
         self.si_count += 1;
         if DEBUG_OUTPUT {
             cprintln!("<cyan>STATE_MACHINE step_into #{}</cyan>", self.si_count);
@@ -357,7 +444,9 @@ impl Debugger {
         self.step(return_result)
     }
 
-    pub fn step_over(&mut self) -> Result<(Option<FnEnvelope>, Option<FnEnvelope>), OxidizedError> {
+    pub fn step_over(
+        &mut self,
+    ) -> Result<(Option<FnResultEnvelope>, Option<FnResultEnvelope>), OxidizedError> {
         self.so_count += 1;
         if DEBUG_OUTPUT {
             cprintln!("<cyan>STATE_MACHINE step_over #{}</cyan>", self.so_count);
@@ -372,7 +461,7 @@ impl Debugger {
     fn step(
         &mut self,
         step_envelope: StepEnvelope,
-    ) -> Result<(Option<FnEnvelope>, Option<FnEnvelope>), OxidizedError> {
+    ) -> Result<(Option<FnResultEnvelope>, Option<FnResultEnvelope>), OxidizedError> {
         match step_envelope {
             StepEnvelope {
                 return_val: EvalReturn::FnResult(result),

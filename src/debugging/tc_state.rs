@@ -70,7 +70,7 @@ pub struct TAssignState {
     method_name: String,
 }
 
-impl DebuggerState for TExprState {
+impl DebuggerStateOld for TExprState {
     fn step_into(mut self: Box<Self>) -> StepResult {
         if DEBUG_OUTPUT {
             cprintln!("<red>[[step_into]]\n{}</red>", self);
@@ -93,9 +93,9 @@ impl DebuggerState for TExprState {
         debugger._evaluate()
     }
 
-    fn handle_result(self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
+    fn handle_result(self: Box<Self>, result: FnResultEnvelope) -> Result<EvalReturn, OxidizedError> {
         match result {
-            FnEnvelope::TCResult(result) => {
+            FnResultEnvelope::TCResult(result) => {
                 if DEBUG_OUTPUT {
                     cprintln!(
                         "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
@@ -105,9 +105,9 @@ impl DebuggerState for TExprState {
                     );
                 }
 
-                Ok(EvalReturn::FnResult(Ok(FnEnvelope::TCResult(result))))
+                Ok(EvalReturn::FnResult(Ok(FnResultEnvelope::TCResult(result))))
             }
-            FnEnvelope::OCResult(ocfn_return) => todo!(),
+            FnResultEnvelope::OCResult(ocfn_return) => todo!(),
         }
     }
 
@@ -141,7 +141,7 @@ impl TExprState {
     }
 }
 
-impl DebuggerState for TCheckOState {
+impl DebuggerStateOld for TCheckOState {
     fn step_into(mut self: Box<Self>) -> StepResult {
         if let Some(_) = self.oc_result {
             return self.step_over();
@@ -178,7 +178,7 @@ impl DebuggerState for TCheckOState {
                 } => {
                     let oc_result = result?;
                     match oc_result {
-                        FnEnvelope::OCResult(oc_result) => {
+                        FnResultEnvelope::OCResult(oc_result) => {
                             self.oc_result = Some(oc_result.clone());
                             let oc_value = oc_result?;
                             if DEBUG_OUTPUT {
@@ -191,7 +191,7 @@ impl DebuggerState for TCheckOState {
                             e_return.yielded_state = Some(self);
                             Ok(e_return)
                         }
-                        FnEnvelope::TCResult(_) => panic!("Unexpected match"),
+                        FnResultEnvelope::TCResult(_) => panic!("Unexpected match"),
                     }
                 }
                 StepEnvelope {
@@ -200,7 +200,7 @@ impl DebuggerState for TCheckOState {
                 } => {
                     let oc_result = state.evaluate()?;
                     match oc_result {
-                        FnEnvelope::OCResult(oc_result) => {
+                        FnResultEnvelope::OCResult(oc_result) => {
                             self.oc_result = Some(oc_result.clone());
                             let oc_value = oc_result?;
 
@@ -214,7 +214,7 @@ impl DebuggerState for TCheckOState {
                             e_return.yielded_state = Some(self);
                             Ok(e_return)
                         }
-                        FnEnvelope::TCResult(_) => panic!("Unexpected match"),
+                        FnResultEnvelope::TCResult(_) => panic!("Unexpected match"),
                     }
                 }
             }
@@ -229,9 +229,9 @@ impl DebuggerState for TCheckOState {
         debugger._evaluate()
     }
 
-    fn handle_result(mut self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
+    fn handle_result(mut self: Box<Self>, result: FnResultEnvelope) -> Result<EvalReturn, OxidizedError> {
         match result {
-            FnEnvelope::TCResult(result) => {
+            FnResultEnvelope::TCResult(result) => {
                 if DEBUG_OUTPUT {
                     cprintln!(
                         "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
@@ -241,9 +241,9 @@ impl DebuggerState for TCheckOState {
                     );
                 }
 
-                Ok(EvalReturn::FnResult(Ok(FnEnvelope::TCResult(result))))
+                Ok(EvalReturn::FnResult(Ok(FnResultEnvelope::TCResult(result))))
             }
-            FnEnvelope::OCResult(result) => {
+            FnResultEnvelope::OCResult(result) => {
                 if DEBUG_OUTPUT {
                     cprintln!(
                         "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
@@ -257,7 +257,7 @@ impl DebuggerState for TCheckOState {
                     self.oc_result = Some(result);
                     Ok(EvalReturn::DebuggerState(self))
                 } else {
-                    Ok(EvalReturn::FnResult(Ok(FnEnvelope::OCResult(result))))
+                    Ok(EvalReturn::FnResult(Ok(FnResultEnvelope::OCResult(result))))
                 }
             }
         }
@@ -299,7 +299,7 @@ impl TCheckOState {
     }
 }
 
-impl DebuggerState for TLetrgnState {
+impl DebuggerStateOld for TLetrgnState {
     fn step_into(mut self: Box<Self>) -> StepResult {
         if DEBUG_OUTPUT {
             cprintln!("<red>[[step_into]]\n{}</red>", self);
@@ -322,9 +322,9 @@ impl DebuggerState for TLetrgnState {
         debugger._evaluate()
     }
 
-    fn handle_result(mut self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
+    fn handle_result(mut self: Box<Self>, result: FnResultEnvelope) -> Result<EvalReturn, OxidizedError> {
         match result {
-            FnEnvelope::TCResult(result) => {
+            FnResultEnvelope::TCResult(result) => {
                 if DEBUG_OUTPUT {
                     cprintln!(
                         "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
@@ -341,7 +341,7 @@ impl DebuggerState for TLetrgnState {
                 let pop_var_val = (self.pop_vars_fn.take().unwrap())(result)?;
                 Ok(pop_var_val.return_val)
             }
-            FnEnvelope::OCResult(ocfn_return) => todo!(),
+            FnResultEnvelope::OCResult(ocfn_return) => todo!(),
         }
     }
 
@@ -381,7 +381,7 @@ impl TLetrgnState {
     }
 }
 
-impl DebuggerState for TSeqState {
+impl DebuggerStateOld for TSeqState {
     fn step_into(mut self: Box<Self>) -> StepResult {
         if let Some(_) = self.e1_result {
             return self.step_over();
@@ -403,9 +403,9 @@ impl DebuggerState for TSeqState {
         debugger._evaluate()
     }
 
-    fn handle_result(mut self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
+    fn handle_result(mut self: Box<Self>, result: FnResultEnvelope) -> Result<EvalReturn, OxidizedError> {
         match result {
-            FnEnvelope::TCResult(result) => {
+            FnResultEnvelope::TCResult(result) => {
                 if DEBUG_OUTPUT {
                     cprintln!(
                         "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
@@ -419,10 +419,10 @@ impl DebuggerState for TSeqState {
                     self.e1_result = Some(result.clone());
                     Ok(EvalReturn::DebuggerState(self))
                 } else {
-                    Ok(EvalReturn::FnResult(Ok(FnEnvelope::TCResult(result))))
+                    Ok(EvalReturn::FnResult(Ok(FnResultEnvelope::TCResult(result))))
                 }
             }
-            FnEnvelope::OCResult(ocfn_return) => todo!(),
+            FnResultEnvelope::OCResult(ocfn_return) => todo!(),
         }
     }
 
@@ -453,7 +453,7 @@ impl DebuggerState for TSeqState {
                 } => {
                     let e1_result = result?;
                     match e1_result {
-                        FnEnvelope::TCResult(e1_result) => {
+                        FnResultEnvelope::TCResult(e1_result) => {
                             self.e1_result = Some(e1_result.clone());
                             let e1_value = e1_result?;
                             if DEBUG_OUTPUT {
@@ -466,7 +466,7 @@ impl DebuggerState for TSeqState {
                             e2_return.yielded_state = Some(self);
                             Ok(e2_return)
                         }
-                        FnEnvelope::OCResult(ocfn_return) => todo!(),
+                        FnResultEnvelope::OCResult(ocfn_return) => todo!(),
                     }
                 }
                 StepEnvelope {
@@ -475,7 +475,7 @@ impl DebuggerState for TSeqState {
                 } => {
                     let e1_result = state.evaluate()?;
                     match e1_result {
-                        FnEnvelope::TCResult(e1_result) => {
+                        FnResultEnvelope::TCResult(e1_result) => {
                             self.e1_result = Some(e1_result.clone());
                             let e1_value = e1_result?;
 
@@ -489,7 +489,7 @@ impl DebuggerState for TSeqState {
                             e2_return.yielded_state = Some(self);
                             Ok(e2_return)
                         }
-                        FnEnvelope::OCResult(ocfn_return) => todo!(),
+                        FnResultEnvelope::OCResult(ocfn_return) => todo!(),
                     }
                 }
             }
@@ -528,7 +528,7 @@ impl TSeqState {
     }
 }
 
-impl DebuggerState for TAssignState {
+impl DebuggerStateOld for TAssignState {
     fn step_into(mut self: Box<Self>) -> StepResult {
         if DEBUG_OUTPUT {
             cprintln!("<red>[[step_into]]\n{}</red>", self);
@@ -555,9 +555,9 @@ impl DebuggerState for TAssignState {
         StateCapture::TCEnvStateCapture(self.env_state.clone())
     }
 
-    fn handle_result(mut self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
+    fn handle_result(mut self: Box<Self>, result: FnResultEnvelope) -> Result<EvalReturn, OxidizedError> {
         match result {
-            FnEnvelope::TCResult(result) => {
+            FnResultEnvelope::TCResult(result) => {
                 if DEBUG_OUTPUT {
                     cprintln!(
                         "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
@@ -584,7 +584,7 @@ impl DebuggerState for TAssignState {
                     panic!("Unexpected match");
                 }
             }
-            FnEnvelope::OCResult(ocfn_return) => todo!(),
+            FnResultEnvelope::OCResult(ocfn_return) => todo!(),
         }
     }
 
@@ -619,7 +619,7 @@ impl TAssignState {
     }
 }
 
-impl DebuggerState for TLetState {
+impl DebuggerStateOld for TLetState {
     fn step_into(mut self: Box<Self>) -> StepResult {
         if let Some(_) = self.e1_result {
             return self.step_over();
@@ -666,7 +666,7 @@ impl DebuggerState for TLetState {
                     return_val: EvalReturn::FnResult(result),
                     ..
                 } => match result? {
-                    FnEnvelope::TCResult(result) => {
+                    FnResultEnvelope::TCResult(result) => {
                         self.e1_result = Some(result.clone());
                         let e1_value = result?;
                         if DEBUG_OUTPUT {
@@ -683,7 +683,7 @@ impl DebuggerState for TLetState {
                                 return_val: EvalReturn::FnResult(result),
                                 ..
                             } => match result? {
-                                FnEnvelope::TCResult(result) => {
+                                FnResultEnvelope::TCResult(result) => {
                                     let binding_value = result?;
                                     if DEBUG_OUTPUT {
                                         cprintln!(
@@ -696,7 +696,7 @@ impl DebuggerState for TLetState {
                                     e2_return.yielded_state = Some(self);
                                     Ok(e2_return)
                                 }
-                                FnEnvelope::OCResult(ocfn_return) => todo!(),
+                                FnResultEnvelope::OCResult(ocfn_return) => todo!(),
                             },
                             StepEnvelope {
                                 return_val: EvalReturn::DebuggerState(_),
@@ -706,7 +706,7 @@ impl DebuggerState for TLetState {
                             }
                         }
                     }
-                    FnEnvelope::OCResult(ocfn_return) => todo!(),
+                    FnResultEnvelope::OCResult(ocfn_return) => todo!(),
                 },
                 StepEnvelope {
                     return_val: EvalReturn::DebuggerState(state),
@@ -714,7 +714,7 @@ impl DebuggerState for TLetState {
                 } => {
                     let e1_result = state.evaluate();
                     match e1_result? {
-                        FnEnvelope::TCResult(e1_result) => {
+                        FnResultEnvelope::TCResult(e1_result) => {
                             self.e1_result = Some(e1_result.clone());
                             let e1_value = e1_result?;
                             if DEBUG_OUTPUT {
@@ -731,7 +731,7 @@ impl DebuggerState for TLetState {
                                     return_val: EvalReturn::FnResult(result),
                                     ..
                                 } => match result? {
-                                    FnEnvelope::TCResult(result) => {
+                                    FnResultEnvelope::TCResult(result) => {
                                         self.binding_result = Some(result.clone());
                                         let binding_value = result?;
                                         if DEBUG_OUTPUT {
@@ -745,7 +745,7 @@ impl DebuggerState for TLetState {
                                         e2_return.yielded_state = Some(self);
                                         Ok(e2_return)
                                     }
-                                    FnEnvelope::OCResult(ocfn_return) => todo!(),
+                                    FnResultEnvelope::OCResult(ocfn_return) => todo!(),
                                 },
                                 StepEnvelope {
                                     return_val: EvalReturn::DebuggerState(_),
@@ -755,16 +755,16 @@ impl DebuggerState for TLetState {
                                 }
                             }
                         }
-                        FnEnvelope::OCResult(ocfn_return) => todo!(),
+                        FnResultEnvelope::OCResult(ocfn_return) => todo!(),
                     }
                 }
             }
         }
     }
 
-    fn handle_result(mut self: Box<Self>, result: FnEnvelope) -> Result<EvalReturn, OxidizedError> {
+    fn handle_result(mut self: Box<Self>, result: FnResultEnvelope) -> Result<EvalReturn, OxidizedError> {
         match result {
-            FnEnvelope::TCResult(result) => {
+            FnResultEnvelope::TCResult(result) => {
                 if DEBUG_OUTPUT {
                     cprintln!(
                         "<red>[[handle_result]]: \n<white>({}, {})</white>\n{}</red>",
@@ -811,10 +811,10 @@ impl DebuggerState for TLetState {
                         (self.binding_fn.take().unwrap())(result_val.0, result_val.1)?;
                     if let EvalReturn::FnResult(result) = binding_return_val.return_val {
                         match result? {
-                            FnEnvelope::TCResult(result) => {
+                            FnResultEnvelope::TCResult(result) => {
                                 self.binding_result = Some(result.clone())
                             }
-                            FnEnvelope::OCResult(ocfn_return) => todo!(),
+                            FnResultEnvelope::OCResult(ocfn_return) => todo!(),
                         }
                     } else {
                         panic!("Unexpected match");
@@ -822,7 +822,7 @@ impl DebuggerState for TLetState {
                     Ok(EvalReturn::DebuggerState(self))
                 }
             }
-            FnEnvelope::OCResult(ocfn_return) => todo!(),
+            FnResultEnvelope::OCResult(ocfn_return) => todo!(),
         }
     }
 
